@@ -23,7 +23,7 @@ func openURL(raw string) bool {
 	if hr == 0 || hr == 1 {
 		defer ole.NewProc("CoUninitialize").Call()
 	}
-	// ShellExecute reports association failures directly. Never hide the browser.
+	
 	result, _, _ := syscall.NewLazyDLL("shell32.dll").NewProc("ShellExecuteW").Call(
 		0, 0, uintptr(unsafe.Pointer(path)), 0, 0, 1)
 	if result > 32 {

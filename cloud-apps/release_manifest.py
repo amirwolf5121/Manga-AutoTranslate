@@ -1,4 +1,3 @@
-"""Generate metadata after packaging for the Cloud update check."""
 import hashlib
 import json
 from pathlib import Path

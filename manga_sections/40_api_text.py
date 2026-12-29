@@ -1848,7 +1848,6 @@ def _live_dump(src, dbg: bool = False, key: Optional[str] = None,
         pass
 
 def _live_original(source: str, slot: int) -> None:
-    """Keep the exact pre-OCR strip with the live run, including resumed pages."""
     live = (os.environ.get("MANGA_LIVE_DIR") or "").strip()
     if not live:
         return

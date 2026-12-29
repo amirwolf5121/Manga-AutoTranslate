@@ -109,8 +109,8 @@ func (a *account) login(ctx context.Context) error {
 	for scan.Scan() {
 		if m := deviceCode.FindStringSubmatch(ansi.ReplaceAllString(scan.Text(), "")); m != nil {
 			a.update(func(s *state) { s.Code = strings.ToUpper(m[1]); s.Message = "waiting" })
-			// Start the Windows browser even when the launcher is minimized
-			// and WebView2 has suspended its status timer.
+			
+			
 			if runtime.GOOS == "windows" && opened != m[1] {
 				opened = m[1]
 				go func(code string) {
@@ -158,16 +158,16 @@ type repository struct {
 }
 
 func (a *account) syncFork(ctx context.Context, owner string) (string, error) {
-	var base, head struct{ Sha string }
+	var base, head forkRevision
 	if err := a.get(ctx, "repos/"+upstream+"/commits/main", &base); err != nil {
 		return "", err
 	}
-	if len(base.Sha) != 40 {
+	if len(base.SHA) != 40 {
 		return "", missing
 	}
 	if strings.EqualFold(owner+"/"+project, upstream) {
 		a.update(func(s *state) { s.Repo = project })
-		return base.Sha, nil
+		return base.SHA, nil
 	}
 	selected, err := a.selectFork(ctx, owner)
 	if err != nil {
@@ -187,25 +187,35 @@ func (a *account) syncFork(ctx context.Context, owner string) (string, error) {
 			return "", err
 		}
 	}
-	need, err := a.compareFork(ctx, repo, base.Sha, head.Sha)
+	if len(head.SHA) != 40 {
+		return "", missing
+	}
+	if len(head.Parents) == 2 && head.Parents[1].SHA == base.SHA &&
+		head.Commit.Message == syncMessage+base.SHA && head.Commit.Tree.SHA == base.Commit.Tree.SHA && len(base.Commit.Tree.SHA) == 40 {
+		return head.SHA, nil
+	}
+	need, err := a.compareFork(ctx, repo, base.SHA, head.SHA)
+	if (err == missing || err == conflict || err == invalidRequest) && base.release() {
+		return a.syncSnapshot(ctx, repo, base, head)
+	}
 	if err != nil || !need {
-		return head.Sha, err
+		return head.SHA, err
 	}
 	a.say("updatingFork")
 	if err = a.call(ctx, nil, "api", "-X", "POST", repo+"/merge-upstream", "-f", "branch=main"); err != nil {
 		return "", err
 	}
-	if err = a.get(ctx, repo+"/commits/main", &head); err != nil {
+	if head.SHA, err = a.waitForMain(ctx, repo, head.SHA, ""); err != nil {
 		return "", err
 	}
-	need, err = a.compareFork(ctx, repo, base.Sha, head.Sha)
+	need, err = a.compareFork(ctx, repo, base.SHA, head.SHA)
 	if err != nil {
 		return "", err
 	}
 	if need {
 		return "", conflict
 	}
-	return head.Sha, nil
+	return head.SHA, nil
 }
 
 type run struct {

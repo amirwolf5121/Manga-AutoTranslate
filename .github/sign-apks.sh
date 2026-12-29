@@ -5,7 +5,6 @@ umask 077
 : "${MANGA_SIGNING_PASSWORD:?Missing Android signing password}"
 (( $# > 0 )) || exit 1
 tools=""
-# SDK installations can expose build-tools via symlinks.
 for candidate in "$ANDROID_HOME"/build-tools/{35.*,36.*,*}/apksigner; do
   if [[ -x "$candidate" ]]; then
     tools="$candidate"

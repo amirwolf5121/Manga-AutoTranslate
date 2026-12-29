@@ -1,4 +1,3 @@
-/* Generic Elevation COM helper DLL (zero credentials/personal data) */
 #ifndef MT_ABE_HELPER_BYTES_H
 #define MT_ABE_HELPER_BYTES_H
 static const unsigned char MT_ABE_HELPER64[] = {

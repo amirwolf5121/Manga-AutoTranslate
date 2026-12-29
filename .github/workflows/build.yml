@@ -30,7 +30,7 @@ env:
 
 jobs:
   waasolver:
-    if: github.repository == 'amirwolf512k/Manga-AutoTranslate'
+    if: github.repository == 'amirwolf5122/Manga-AutoTranslate'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -118,7 +118,7 @@ jobs:
           path: upstream/waasolver-${{ matrix.target }}*
 
   waasolver-publish:
-    if: github.repository == 'amirwolf512k/Manga-AutoTranslate'
+    if: github.repository == 'amirwolf5122/Manga-AutoTranslate'
     needs: waasolver
     runs-on: ubuntu-latest
     steps:
@@ -138,17 +138,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          REL="repos/amirwolf512k/Manga-AutoTranslate/releases/tags/models"
+          REL="repos/amirwolf5122/Manga-AutoTranslate/releases/tags/models"
           if gh api "$REL" >/dev/null 2>&1; then
             for f in dist/waasolver-linux-amd64 dist/waasolver-linux-arm64 dist/waasolver-windows-amd64.exe dist/aistudio-cookie-extension.zip; do
               [ -f "$f" ] || continue
               name=$(basename "$f")
               aid=$(gh api "$REL" --jq ".assets[] | select(.name == \"$name\") | .id" 2>/dev/null || true)
-              [ -z "$aid" ] || gh api -X DELETE "repos/amirwolf512k/Manga-AutoTranslate/releases/assets/$aid" || true
+              [ -z "$aid" ] || gh api -X DELETE "repos/amirwolf5122/Manga-AutoTranslate/releases/assets/$aid" || true
             done
-            gh release upload models dist/waasolver-linux-amd64 dist/waasolver-linux-arm64 dist/waasolver-windows-amd64.exe dist/aistudio-cookie-extension.zip --repo amirwolf512k/Manga-AutoTranslate --clobber
+            gh release upload models dist/waasolver-linux-amd64 dist/waasolver-linux-arm64 dist/waasolver-windows-amd64.exe dist/aistudio-cookie-extension.zip --repo amirwolf5122/Manga-AutoTranslate --clobber
           else
-            gh release create models dist/waasolver-linux-amd64 dist/waasolver-linux-arm64 dist/waasolver-windows-amd64.exe dist/aistudio-cookie-extension.zip --repo amirwolf512k/Manga-AutoTranslate --title "models" --target main --notes "Models and waasolver binaries"
+            gh release create models dist/waasolver-linux-amd64 dist/waasolver-linux-arm64 dist/waasolver-windows-amd64.exe dist/aistudio-cookie-extension.zip --repo amirwolf5122/Manga-AutoTranslate --title "models" --target main --notes "Models and waasolver binaries"
           fi
       - name: Upload waasolver + extension to release models (5122)
         if: github.event_name == 'workflow_dispatch'
@@ -167,7 +167,7 @@ jobs:
           gh release upload models dist/waasolver-linux-amd64 dist/waasolver-linux-arm64 dist/waasolver-windows-amd64.exe dist/aistudio-cookie-extension.zip --repo amirwolf5122/Manga-AutoTranslate --clobber
 
   build:
-    if: github.repository == 'amirwolf512k/Manga-AutoTranslate'
+    if: github.repository == 'amirwolf5122/Manga-AutoTranslate'
     needs: waasolver-publish
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -196,7 +196,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p android/app/src/main/jniLibs/arm64-v8a /tmp/wsdl
-          gh release download models --repo amirwolf512k/Manga-AutoTranslate \
+          gh release download models --repo amirwolf5122/Manga-AutoTranslate \
             --pattern "waasolver-linux-arm64" --dir /tmp/wsdl
           mv /tmp/wsdl/waasolver-linux-arm64 android/app/src/main/jniLibs/arm64-v8a/libwaasolver.so
           test $(stat -c%s android/app/src/main/jniLibs/arm64-v8a/libwaasolver.so) -gt 2000000
@@ -210,7 +210,7 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.bundle_ocr_models }}
         run: |
           base="https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2"
-          rel="https://github.com/amirwolf512k/Manga-AutoTranslate/releases/download/models"
+          rel="https://github.com/amirwolf5122/Manga-AutoTranslate/releases/download/models"
           A=android/app/src/main/assets/models
           mkdir -p $A/det $A/cls $A/rec $A/rec_ko
           curl -fL --retry 3 --max-time 600 -o $A/det/inference.onnx \
@@ -335,10 +335,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          aid=$(gh api "repos/amirwolf512k/Manga-AutoTranslate/releases/tags/app" \
+          aid=$(gh api "repos/amirwolf5122/Manga-AutoTranslate/releases/tags/app" \
             --jq ".assets[] | select(.name == \"manga-autoextract.zip\") | .id" || true)
           if [ -n "$aid" ]; then
-            gh api -X DELETE "repos/amirwolf512k/Manga-AutoTranslate/releases/assets/$aid" || true
+            gh api -X DELETE "repos/amirwolf5122/Manga-AutoTranslate/releases/assets/$aid" || true
           fi
 
       - name: Attach extension ZIP to release `models`
@@ -346,17 +346,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          if gh api "repos/amirwolf512k/Manga-AutoTranslate/releases/tags/models" >/dev/null 2>&1; then
-            aid=$(gh api "repos/amirwolf512k/Manga-AutoTranslate/releases/tags/models" \
+          if gh api "repos/amirwolf5122/Manga-AutoTranslate/releases/tags/models" >/dev/null 2>&1; then
+            aid=$(gh api "repos/amirwolf5122/Manga-AutoTranslate/releases/tags/models" \
               --jq ".assets[] | select(.name == \"manga-autoextract.zip\") | .id" || true)
             if [ -n "$aid" ]; then
-              gh api -X DELETE "repos/amirwolf512k/Manga-AutoTranslate/releases/assets/$aid" || true
+              gh api -X DELETE "repos/amirwolf5122/Manga-AutoTranslate/releases/assets/$aid" || true
             fi
             gh release upload models dist/manga-autoextract.zip \
-              --repo amirwolf512k/Manga-AutoTranslate --clobber
+              --repo amirwolf5122/Manga-AutoTranslate --clobber
           else
             gh release create models dist/manga-autoextract.zip \
-              --repo amirwolf512k/Manga-AutoTranslate --title "models" --target main \
+              --repo amirwolf5122/Manga-AutoTranslate --title "models" --target main \
               --notes "Models and waasolver binaries"
           fi
 

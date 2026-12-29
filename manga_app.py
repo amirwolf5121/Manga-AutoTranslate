@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Optional
 
 APP_NAME = "مانگا مترجم"
-APP_VER = "1.14.651"
+APP_VER = "1.14.652"
 
 
 
@@ -12997,8 +12997,6 @@ window.MT_RT = (function () {
                                                        neutral_hue="slate"),
                                "css": WEB_CSS_RUNTIME}
     with gr.Blocks(title=APP_NAME, **blocks_kw) as demo:
-        # Managed runs require their endpoint proof. A normal web build can also
-        # run in the local launcher's explicitly trusted direct-link frame.
         proof = os.environ.get("MANGA_CLOUD_PROOF", "")
         if not proof or re.fullmatch("[0-9a-f]{32}", proof):
             demo.load(None, None, None, js=r"""()=>{
@@ -14279,8 +14277,6 @@ window.__mangaAis = {
                 value=_pp_body0,
                 elem_id="manga_prompt_body")
 
-        # Dropdown input values are controlled by Gradio. Translate display
-        # labels here, keeping the values submitted to the worker unchanged.
         def _language_pack(code):
             packed = _langs.interface_json(UI_TEXTS, code, FONT_BUNDLES, SLOT_LABELS)
             tokens, devices = _langs.option_labels(code, _gpu_nm)
@@ -18039,7 +18035,7 @@ window.__mangaAis = {
                 u_num("batchw"),
                 u_num("maxre"),
                 u_num("reqdelay"),
-                gr.update(),  # The restored target selects the initial reading order.
+                gr.update(),
                 u_cleanm(),
                 u_dev(),
                 u_bool("twopass"),

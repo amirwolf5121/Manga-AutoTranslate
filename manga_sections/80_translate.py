@@ -421,8 +421,6 @@ class _MangaTranslatorBody_80:
                 full_page = [r for r in regions
                              if region_page.get(id(r)) == fname]
                 if not full_page:
-                    # An unknown page or a duplicate ID must not take another
-                    # bubble's place. Gemini Free can retry the missing IDs.
                     if fname and getattr(self, "provider_type", "") == "gemini-free":
                         continue
                     full_page = [r for r in regions]
@@ -687,10 +685,6 @@ class _MangaTranslatorBody_80:
 
     @classmethod
     def _mt_coerce_items(cls, items):
-        """آیتمهای ترجمه را به [{"id","fa"}] یکدست میکند.
-
-        قالبهای پذیرفته: {"id":N,"fa":"…"} یا [N,"…"] (id رقمیِ رشتهای هم).
-        """
         out = []
         for it in (items or []):
             if isinstance(it, dict):
@@ -710,14 +704,6 @@ class _MangaTranslatorBody_80:
 
     @classmethod
     def _mt_coerce_pages(cls, results):
-        """همهٔ قالبهای رایجِ پاسخِ مدل (بدونِ schema-enforcement) را به
-        [{"filename","translations"}] میآورد.
-
-        - استاندارد: [{"filename":…,"translations":[{"id","fa"}]}]
-        - بازتابِ فشردهٔ ورودی: [["p1",[[1,"متن"],…]],…]
-        - dict بدونِ filename یا با کلیدِ page: [{"translations":[…]}]
-        - فهرستِ تخت: [{"id":1,"fa":…}] یا [[1,"متن"],…]
-        """
         if isinstance(results, dict):
             if isinstance(results.get("translations"), list):
                 results = [results]
@@ -829,7 +815,6 @@ class _MangaTranslatorBody_80:
             pass
 
     def _single_chapter_stream(self):
-        """One attempt per payload. Only Gemini Free may schedule follow-up payloads."""
         return (getattr(self, "chapter_one_request", False)
                 and not getattr(self, "retouch_mode", False))
 
@@ -1815,15 +1800,11 @@ class _MangaTranslatorBody_80:
         return t.strip()
 
     def _style_ref_samples(self):
-        # Keep the opening voices alongside recent replies, including on resume.
         samples = list(getattr(self, "_chapter_style_samples", ()) or ())
         return samples if len(samples) <= 6 else samples[:3] + samples[-3:]
 
     def _note_style_samples(self, regions) -> None:
-        # Only use actual chapter dialogue. No fixed expressions or substitutions.
         samples = list(getattr(self, "_chapter_style_samples", ()) or ())
-        # Repeated streaming callbacks may replay the whole prefix. Move a
-        # replayed recent line to the end without rotating out the opening.
         opening = dict(samples[:3])
         recent = dict(samples[3:])
         for r in regions or ():
@@ -1903,9 +1884,6 @@ class _MangaTranslatorBody_80:
 
     @staticmethod
     def _print_style_halves(regions) -> None:
-        """آشکارسازِ انحرافِ رجیستر در پاسخِ واحد — نیمهٔ اول در برابرِ
-        نیمهٔ دوم. نشانگرِ «کتابیشدنِ دنبالهٔ پاسخ» (فراموشیِ موقعیتیِ
-        دستورِ گفتاری در تولیدِ بلند) بدونِ هیچ درخواستِ اضافه."""
         done = [r for r in (regions or [])
                 if str(getattr(r, "translated_text", "") or "").strip()]
         if len(done) < 20:
@@ -2368,8 +2346,6 @@ class _MangaTranslatorBody_80:
         except Exception:
             pass
 
-        # Keep the one-attempt stream/parser, including partial checkpoints.
-        # The free web client can stop before finishing long JSON responses.
         free_chapter = self._single_chapter_stream() and self.provider_type == "gemini-free"
 
         def _make_batches(items: List[TextRegion], round_i: int):
@@ -3528,7 +3504,6 @@ class _MangaTranslatorBody_80:
     @staticmethod
     @__import__("functools").lru_cache(maxsize=4096)
     def _shape_farsi_cached(text: str) -> str:
-        # python-bidi's pure Python algorithm cannot process isolate controls.
         text = re.sub(r"[\u202a-\u202e\u2066-\u2069]", "", text)
         reshaped = arabic_reshaper.reshape(text)
         if re.search(r"[\u0621-\u064a\u0671-\u06d3]", text):

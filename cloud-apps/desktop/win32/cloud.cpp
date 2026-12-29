@@ -57,7 +57,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int){
                                 info.fMask=SEE_MASK_NOASYNC|SEE_MASK_FLAG_NO_UI;
                                 info.hwnd=h;info.lpVerb=L"open";info.lpFile=device;
                                 info.nShow=SW_SHOWNORMAL;
-                                // On association failure let WebView2 open its own window.
+                                
                                 if(ShellExecuteExW(&info))args->put_Handled(TRUE);
                             }
                             return S_OK;

@@ -13,7 +13,6 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import org.json.JSONArray
 import java.util.concurrent.TimeUnit
 
-/** Bundled models. Only one script is resident, across all pages in a chapter. */
 object MlKitOcrBridge {
     private var script = ""
     private var client: TextRecognizer? = null
@@ -51,7 +50,7 @@ object MlKitOcrBridge {
             }
             return rows.toString()
         } finally {
-            // A timed-out task can still be reading its bitmap.
+            
             if (task.isComplete) bitmap.recycle()
         }
     }

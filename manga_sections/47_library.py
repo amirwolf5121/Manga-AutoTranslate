@@ -1,11 +1,3 @@
-"""Keiyoushi 2838+ catalogue: browserless Python connectors + generic CMS + headless Suwayomi fallback.
-
-Tier 1 (zero Java, zero Playwright): pure-Python connectors for MangaDex, Weeb Central,
-MangaPill, Asura Scans, Comix, XCOMIC, and generic Madara/Themesia CMS detection. Works on
-Android, Windows, Linux, and HF Space.
-Tier 2 (desktop/server): headless Suwayomi (kcefEnabled=false, zero Playwright) for all
-remaining Keiyoushi extensions, with automatic fallback to browserless 48_chapters.
-"""
 import base64 as _ky_b64
 from concurrent.futures import ThreadPoolExecutor as _KYPool
 from datetime import datetime as _ky_dt
@@ -738,9 +730,7 @@ def _md_title(attrs):
     return "Manga"
 
 
-# ---- ژانرها: کلید یکسان در برنامه → نام/شناسهٔ هر منبع ----
 _KY_GENRES = {
-    # slug: (MangaDex tag name, Comix genre id, MangaPill/WeebCentral name)
     "action": ("Action", 6, "Action"),
     "romance": ("Romance", 23, "Romance"),
     "comedy": ("Comedy", 9, "Comedy"),
@@ -2405,7 +2395,6 @@ def _generic_cms_chapters(row, mid):
                 break
     except Exception:
         pass
-    # صفحه‌بندیِ فهرست فصل‌ها (Madara/Themesia): بقیهٔ صفحه‌ها را هم بگیر تا فهرست ناقص نماند
     try:
         page_links = []
         for a in soup.select(".pagination a, .wp-pagenavi a, nav.navigation a, .page-numbers a, a.page-numbers"):
@@ -3071,7 +3060,6 @@ def _ky_browse(row, payload):
 
 
 def _ky_chapters_incomplete(data, kind=""):
-    """فهرستِ فصلِ ناقص را تشخیص می‌دهد (صفحه‌ای از API نرسیده یا فقط اولین/آخرین فصل آمده)."""
     if not isinstance(data, dict):
         return False
     if data.get("partial"):

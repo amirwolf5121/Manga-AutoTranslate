@@ -10,14 +10,14 @@ import (
 	"time"
 )
 
-// This intermediate release had the session inputs but no embedded navigation.
+
 const oldNavigationBlob = "9d2d7c4aecc135743146b709e789f675bd50e1a2"
 
-// Older releases including v1.14.637 only accepted web_minutes.
+
 const minutesOnlyBlob = "c213883c0894f282ef93fc47f233a52e50be995b"
 const workflowFile = "/contents/.github/workflows/manga-web.yml"
 
-//go:embed legacy.yml.tmpl
+
 var previewTemplate string
 
 var invalidRequest = errors.New("invalidRequest")
@@ -56,8 +56,8 @@ func (a *account) workflowSource(ctx context.Context, repo, sha string) (bool, e
 	return false, nil
 }
 
-// Only invoked by Start, after syncFork verifies ownership, origin and revision.
-// Login remains read-only. Do not change allowed_actions or token permissions.
+
+
 func (a *account) prepareActions(ctx context.Context, repo string, personal bool, path string) error {
 	err := a.check(ctx, repo)
 	if err != nil && (!personal || (err != actionsOff && err != missing)) {
@@ -95,8 +95,8 @@ func (a *account) prepareActions(ctx context.Context, repo string, personal bool
 				return err
 			}
 		}
-		// GitHub may hide all workflow registrations while a new fork is disabled.
-		// Don't assume that a missing registration means the YAML itself is missing.
+		
+		
 		if personal && !enabledHere {
 			a.say("enableActions")
 			err = a.call(ctx, nil, "api", "-X", "PUT", repo+"/actions/permissions", "-F", "enabled=true")
@@ -113,8 +113,8 @@ func (a *account) prepareActions(ctx context.Context, repo string, personal bool
 	return errors.New("notRegistered")
 }
 
-// Add a standalone dispatch-only workflow once to a known legacy fork.
-// A create omits the blob SHA so GitHub rejects overwriting existing files.
+
+
 func (a *account) ensureBridge(ctx context.Context, repo, rev string) (string, error) {
 	if strings.EqualFold(repo, "repos/"+upstream) {
 		return "", access
@@ -154,8 +154,8 @@ func (a *account) dispatch(ctx context.Context, wf, id, pub string) error {
 		if err == nil {
 			return nil
 		}
-		// A new workflow can be briefly invisible to Actions. Only retry explicit
-		// rejections, never a network timeout after a potentially accepted POST.
+		
+		
 		if err != missing && err != invalidRequest {
 			return err
 		}

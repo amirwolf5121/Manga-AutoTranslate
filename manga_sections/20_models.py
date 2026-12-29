@@ -64,7 +64,6 @@ def _physical_core_count() -> int:
         return 1
 
 def _available_cpu_cores():
-    """Physical cores available to the process including container limits."""
     cores = _physical_core_count()
     try:
         cores = min(cores, len(os.sched_getaffinity(0)))
@@ -2359,7 +2358,6 @@ class RTDetrV2ONNXDetector:
     def _preprocess(self, image_bgr: np.ndarray):
         h0, w0 = image_bgr.shape[:2]
         resized = cv2.resize(image_bgr, (self.INPUT_SIZE, self.INPUT_SIZE), interpolation=cv2.INTER_LINEAR)
-        # Write straight into the contiguous NCHW buffer consumed by ONNX.
         arr = np.empty((1, 3, self.INPUT_SIZE, self.INPUT_SIZE), dtype=np.float32)
         np.divide(resized[:, :, ::-1].transpose(2, 0, 1), np.float32(255),
                   out=arr[0], dtype=np.float32)
@@ -2426,12 +2424,8 @@ class RTDetrV2ONNXDetector:
                 "shape_type": shape,
                 "mask_poly": None,
             })
-        # OCR suppresses overlapping boxes. At page boundaries keep the outer
-        # bubble even when higher-confidence lines are nested inside it.
         if include_outlines:
             return raw
-        # Drop generic `bubble` outlines that already enclose real text_bubble/text_free
-        # boxes so an outer container never merges adjacent dialogues or clips edge text.
         _text_rects = [b["rect"] for b in raw if b["class_name"] in ("text_bubble", "text_free")]
         _filtered: List[dict] = []
         for _b in raw:
@@ -3181,7 +3175,7 @@ def _ensure_rapidocr_models(mdir, files=None):
                 continue
             for url in (
                 _RAPIDOCR_MIRROR + fname,
-                "https://github.com/amirwolf512k/Manga-AutoTranslate/"
+                "https://github.com/amirwolf5122/Manga-AutoTranslate/"
                 "releases/download/models/" + fname,
                 _RAPIDOCR_FILES.get(fname),
             ):

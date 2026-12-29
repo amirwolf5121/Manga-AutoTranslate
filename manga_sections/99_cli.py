@@ -435,7 +435,6 @@ def main():
             clean_old=not args.keep_old,
         )
     finally:
-        # ONNX Runtime must finish creating its native session before CLI exit.
         warm = getattr(translator, "_lama_warm_thread", None)
         if warm is not None and warm.is_alive():
             warm.join()

@@ -1,4 +1,3 @@
-/* خودکار ساخته شده توسط scripts/build_pc_exe.py — دستی ویرایش نکن */
 #ifndef LAUNCHER_B64_H
 #define LAUNCHER_B64_H
 static const char PS_B64[] =

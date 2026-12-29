@@ -1,10 +1,3 @@
-"""Browserless chapter reader with 5-tier resilient fetch:
-1) Direct (curl_cffi Chrome TLS -> httpx HTTP/2 -> requests)
-2) gh-proxy.com / GitHub mirrors
-3) jsDelivr (for GitHub URLs) / wsrv.nl (for images)
-4) Google Translate (.translate.goog)
-5) Proxifly free-proxy-list (parallel pool)
-"""
 import hashlib
 import html as _html
 import json
@@ -580,7 +573,6 @@ def _mf_b36(n):
 
 
 def _mf_v2_url(path, params=None):
-    """MangaFire API v2: vrf = utl.{base36(epoch//600)}.{b64url(HMAC-SHA256)[:16]}"""
     import base64 as _b64
     import hashlib as _hl
     import hmac as _hm
@@ -598,7 +590,6 @@ def _mf_v2_url(path, params=None):
 
 
 def _mf_decrypt(raw):
-    """x-enc:1 body = 12B IV + AES-256-GCM(raw-deflate JSON)."""
     import zlib
 
     iv, body = raw[:12], raw[12:]
@@ -624,7 +615,6 @@ def _mf_decrypt(raw):
 
 
 def _mf_api(path, params=None, referer="https://mangafire.to/", stopped=None):
-    """GET MangaFire v2 with normal -> google-translate -> proxy fallback chain."""
     url = _mf_v2_url(path, params)
     r = _resilient_get(
         url,
@@ -709,8 +699,6 @@ def _comix_load_saved_key():
 
 
 def _comix_secure_source(force=False):
-    """متنِ secure-*.js سایت (که کلیدِ امضا را میسازد) را با همهٔ راه‌های ورودِ برنامه (عادی/گوگل/پروکسی) می‌گیرد.
-    خودِ برنامه (مرورگرِ UI یا Node) اجرایش میکند و کلید را برمیگرداند — بدونِ ورک‌فلو یا کارِ دستی."""
     now = time.time()
     if not force and _COMIX_SECURE_CACHE["data"] and now < _COMIX_SECURE_CACHE["until"]:
         return _COMIX_SECURE_CACHE["data"]
@@ -760,7 +748,6 @@ _COMIX_NODE_SHIM = (
 
 
 def _comix_extract_key_node():
-    """اگر Node روی سیستم باشد، همان secure-*.js را مستقیم اجرا میکند."""
     import shutil
     import subprocess
     import tempfile
@@ -783,8 +770,6 @@ def _comix_extract_key_node():
 
 
 def _comix_refresh_key(force=False):
-    """کلیدِ تازه با Node (اگر باشد). در غیرِ این صورت خودِ صفحهٔ برنامه (مرورگر/WebView) کلید را میسازد و با
-    op=comix_key_set میفرستد — همان کاری که افزونهٔ Tachiyomi با WebView میکند."""
     now = time.time()
     if not force and now - _COMIX_KEY_META["tried"] < 300:
         return False

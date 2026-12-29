@@ -10,7 +10,7 @@
   const canvasPending = new WeakSet()
   let blobBytes = 0
 
-  // Capture native un-tampered methods before site protection scripts (e.g. Bilibili) overwrite them
+  
   const _nativeCreateObjectURL = URL.createObjectURL.bind(URL)
   const _nativeToDataURL = HTMLCanvasElement.prototype.toDataURL
   const _nativeToBlob = HTMLCanvasElement.prototype.toBlob
@@ -309,7 +309,7 @@
     return added
   }
 
-  // Lightweight background canvas watcher for single/double-page canvas readers (e.g. Bilibili PC)
+  
   try {
     let canvasScanTimer = null
     const scheduleCanvasScan = function (delay) {

@@ -13,8 +13,8 @@ android {
         minSdk = 24
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 34
-        versionCode = 651
-        versionName = "1.14.651"
+        versionCode = 652
+        versionName = "1.14.652"
 
         val buildAbis = ((findProperty("appAbis") as String?)
             ?: "arm64-v8a,armeabi-v7a")
@@ -27,12 +27,12 @@ android {
 
     packaging {
         jniLibs {
-            // waasolver (باینریِ اجراییِ Go به‌شکلِ libwaasolver.so) باید روی
-            // دیسک استخراج شود تا پایتون بتواند آن را با os.path.isfile
-            // ببیند و subprocess اجرایش کند — پس استخراجِ legacy روشن میماند.
+            
+            
+            
             useLegacyPackaging = true
             pickFirsts += "lib/*/libc++_shared.so"
-            // waasolver نباید strip شود — دست‌نخورده در APK میماند
+            
             keepDebugSymbols += "lib/arm64-v8a/libwaasolver.so"
         }
     }

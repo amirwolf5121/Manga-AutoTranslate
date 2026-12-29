@@ -38,15 +38,15 @@ func systemDNSServers() ([]string, bool) {
         return dnsServers, dnsOnAndroid
 }
 
-// androidRuntime reports whether the process runs inside the Android app
-// sandbox. The shipped binaries are built with GOOS=linux, so detection must
-// be filesystem based: every Android ships /system/bin/linker64 (64-bit) or
-// /system/bin/linker (32-bit), desktop Linux does not.
-// os.Stat is safe inside untrusted_app (stat/fstatat are allowed by Android's
-// seccomp filter and os.Stat already runs at startup for the state file);
-// os/exec is NOT — its executable lookup probes with faccessat2, which
-// Android's seccomp filter blocks, killing the process with SIGSYS. Never
-// shell out (getprop and friends) from this package at runtime.
+
+
+
+
+
+
+
+
+
 func androidRuntime() bool {
         if runtime.GOOS == "android" {
                 return true
@@ -59,11 +59,11 @@ func androidRuntime() bool {
         return false
 }
 
-// resolvConfServers parses "nameserver" entries from a resolv.conf file.
-// Android has no /etc/resolv.conf (returns nil) — the custom resolver Dial
-// then falls through to the public DNS fallbacks. Loopback stubs (systemd
-// 127.0.0.53) are skipped as explicit servers; on desktop the default
-// resolver address is still tried first by the Dial below.
+
+
+
+
+
 func resolvConfServers(path string) []string {
         raw, err := os.ReadFile(path)
         if err != nil {

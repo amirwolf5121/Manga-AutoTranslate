@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
 
     private void notice(String key, String fallback) {
         if (isFinishing() || isDestroyed()) return;
-        // Only ask the local launcher for text. Never expose a Java interface to web frames.
+        
         if (home == null || !home.equals(web.getUrl())) {
             Toast.makeText(this, fallback, Toast.LENGTH_LONG).show();
             return;

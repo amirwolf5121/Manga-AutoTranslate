@@ -1,4 +1,3 @@
-"""Identify standalone Gradle APKs by their actual native libraries."""
 from pathlib import Path
 import shutil
 import sys

@@ -187,7 +187,6 @@ def _gw_extract_line(line: str):
 
 
 class GeminiWebClient:
-    """کلاینت مستقیم Gemini Web (مبتنی بر پروتکل ikhsan3adi/gemini-web2api بدون کلید و اکانت)."""
 
     def __init__(self):
         self._lock = threading.Lock()

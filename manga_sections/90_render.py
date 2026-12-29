@@ -168,7 +168,6 @@ class _MangaTranslatorBody_90:
 
     @staticmethod
     def _level_dialogue(region):
-        """One vertical stroke should never turn an entire speech bubble sideways."""
         if getattr(region, "kind", "dialogue") != "dialogue":
             return False
         if getattr(region, "det_class", "") == "text_bubble":
@@ -177,8 +176,6 @@ class _MangaTranslatorBody_90:
         return len(angles) >= 2 and sum(abs(a) < 6 for a in angles) > len(angles) / 2
 
     def _fit_dialogue(self, region, width, height, style, max_font):
-        # Measure actual shaped ink including the stroke, not a generic sample
-        # plus a second stroke allowance and an extra gap below the last row.
         segments = [s.split() for s in region.translated_text.splitlines() if s.strip()]
         if not segments:
             return None
@@ -636,9 +633,12 @@ class _MangaTranslatorBody_90:
         except Exception:
             _rboxes = {}
 
-        _check_layout = bool(os.environ.get("MANGA_LIVE_DIR"))
-        if _check_layout:
-            from manga_sections import reader_review
+        _review_bounds = _overflow = None
+        if os.environ.get("MANGA_LIVE_DIR"):
+            try:
+                from manga_sections.reader_review import review_bounds as _review_bounds, lettering_overflow as _overflow
+            except ImportError:
+                _review_bounds = None
         for region in regions:
             region._target_lang = getattr(self, "target_lang", "fa")
             if not region.translated_text:
@@ -652,9 +652,12 @@ class _MangaTranslatorBody_90:
                 continue
 
             snapshot = None
-            if _check_layout:
-                region._review_overflow = False
-                snapshot = reader_review.review_bounds(pil_img, _rboxes.get(id(region)))
+            region._review_overflow = False
+            if _review_bounds:
+                try:
+                    snapshot = _review_bounds(pil_img, _rboxes.get(id(region)))
+                except Exception as exc:
+                    print("[!] Layout review skipped:", type(exc).__name__)
             try:
                 self._render_one_region(pil_img, draw, image, original_image,
                                         region,
@@ -693,7 +696,10 @@ class _MangaTranslatorBody_90:
                 continue
 
             if snapshot is not None:
-                region._review_overflow = reader_review.lettering_overflow(pil_img, snapshot)
+                try:
+                    region._review_overflow = _overflow(pil_img, snapshot)
+                except Exception as exc:
+                    print("[!] Layout review skipped:", type(exc).__name__)
 
         return cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
 

@@ -856,7 +856,6 @@ class MangaTranslator:
             + [x for x in _langs_n if x in ("en", "latin", "english")]
         if not _prio:
             _prio = ["en"]
-        # Preserve multi-language selections (e.g. ["ja", "en"] -> "ja+en") for strict token filtering!
         _ov2_lang_spec = "+".join(_langs_n) if _langs_n else "en"
         main_lang = "en"
         for lang in _prio:
@@ -867,7 +866,6 @@ class MangaTranslator:
             if lang in lang_map:
                 main_lang = lang_map[lang]
                 break
-        # Keep the multi-script backend but only the explicitly selected languages.
         if len(set(_langs_n) & {"zh", "ko", "ja"}) >= 2:
             main_lang = "multi"
         if len(_langs_n) == 1 and _langs_n[0] in lang_map:
@@ -902,7 +900,6 @@ class MangaTranslator:
         except Exception:
             pass
 
-        # A separately installed PaddleOCR must not preempt the GPU AR path.
         prefer_ar = self.use_gpu and _ov2_ctc_wanted() and _ov2_ar_wanted(_ov2_lang_spec)
         use_paddle = _HAS_PADDLE and avail_ram >= 6.0 and not prefer_ar
         if _HAS_PADDLE and avail_ram < 6.0:

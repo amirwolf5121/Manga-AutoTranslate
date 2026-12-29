@@ -1468,10 +1468,18 @@ class MainActivity : AppCompatActivity() {
                         val f = File(secDst, "00_base.py")
                         if (f.isFile) verOf { f.readText() } else "0"
                     } catch (_: Exception) { "0" }
-                    if (verCmp(assetSecVer, diskSecVer) > 0) {
+                    val versionOrder = verCmp(assetSecVer, diskSecVer)
+                    val entries = secNames.filter { it.endsWith(".py") || it == "MANIFEST" }
+                    
+                    val damaged = versionOrder == 0 && entries.any { n ->
+                        val file = File(secDst, n)
+                        !file.isFile || file.length() == 0L ||
+                            (n == "reader_review.py" && md5Of(file) != md5Of(assets, "engine/manga_sections/$n"))
+                    }
+                    if (versionOrder > 0 || damaged) {
                         secDst.mkdirs()
-                        for (n in secNames) {
-                            if (!n.endsWith(".py") && n != "MANIFEST") continue
+                        
+                        for (n in entries.sortedBy { if (it == "00_base.py") 1 else 0 }) {
                             val sdst = File(secDst, n)
                             assets.open("engine/manga_sections/" + n)
                                 .use { i ->
@@ -3656,7 +3664,7 @@ class MainActivity : AppCompatActivity() {
                             val curText = et.text.toString()
                             if (curText == mapped) return
                             if ((initial || international != null) && curText.isNotBlank()) {
-                                // Only replace an automatic preset, including older stored defaults.
+                                
                                 val previous = curText.trim().replace("\r\n", "\n")
                                 val known = listOfNotNull(vals, visible, international).any { group ->
                                     group.keys().asSequence().any { key ->

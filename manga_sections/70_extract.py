@@ -2250,7 +2250,6 @@ class _MangaTranslatorBody_70:
                 if _mb is not None and (_mb[3] - _mb[1]) >= (_mb[2] - _mb[0]) * 1.35
             )
             if _vert_cnt >= max(2, int(len([b for b in _bbs_m if b is not None]) * 0.6)):
-                # Vertical manga columns (Japanese/Chinese): read right-to-left column by column, top-to-bottom within each column.
                 _ws = [(_mb[2] - _mb[0]) for _mb in _bbs_m if _mb is not None]
                 _col_w = max(10.0, (float(np.median(_ws)) if _ws else 12.0) * 0.65)
                 merged.sort(key=lambda _m: (
@@ -2535,7 +2534,6 @@ class _MangaTranslatorBody_70:
             except Exception:
                 pass
 
-        # Generate the expensive fallback crops only when the raw pass needs them.
         variants = [("raw", base_scale)]
         _gc = _median = None
         _clahe_skip = False
@@ -4017,7 +4015,6 @@ class _MangaTranslatorBody_70:
                 return None
             n, lab, st, _cents = cv2.connectedComponentsWithStats(ink, connectivity=8)
             crop_area = float(max(1.0, h_c * w_c))
-            # Filter component stats once, then map labels to pixels in one pass.
             x, y, w, h, area = st.T
             edge_x = (x <= 0).astype(np.int32) + (x + w >= w_c)
             edge_y = (y <= 0).astype(np.int32) + (y + h >= h_c)
@@ -5972,7 +5969,6 @@ class _MangaTranslatorBody_70:
                             _ai = 0.0
                         _jump_veto_ai = None
                         if not _is_vert and abs(_ai - ang) > 40.0:
-                            # Never flip a clearly horizontal multi-line bubble to near-vertical (±60°..90°)
                             if _px and abs(_ai) >= 60.0 and abs(ang) < 10.0:
                                 _ai = 0.0
                             else:
@@ -6231,7 +6227,6 @@ class _MangaTranslatorBody_70:
 
     @staticmethod
     def _is_free_sound_effect(region, image=None):
-        """Use script, repetition and visual scale. Leave ordinary dialogue alone."""
         import unicodedata
         if region.kind != "dialogue":
             return False
@@ -6240,14 +6235,11 @@ class _MangaTranslatorBody_70:
         detached = getattr(region, "det_class", "") == "text_free"
         width = image.shape[1] if image is not None else 0
         x, y, w, h = region.rect
-        # A painted scream may be detected as a bubble. Require the drawn
-        # lettering to cover a substantial fraction of the panel as well.
         giant = width and w >= .46*width and h >= .22*width
         if not (detached or style == "free_text" or giant):
             return False
         if not raw or len(raw) > 48 or any(c.isdigit() or c in "?。؟" for c in raw):
             return False
-        # Keep normal words, sentences, counters and short natural reduplications.
         words = re.findall(r"[^\W\d_]+", raw.casefold())
         if not words or (len(words) > 1 and len(set(words)) > 1
                          and any(len(w) > 1 for w in words)):
@@ -6257,8 +6249,6 @@ class _MangaTranslatorBody_70:
             return False
         stylized = (abs(float(getattr(region, "angle", 0) or 0)) >= 15
                     or "!" in raw or raw.isupper())
-        # Small OCR strings on large, irregular artwork (including CJK
-        # misread by the Latin recognizer). Do not use capitalization alone.
         if (width and style == "free_text" and len(words) == 1 and len(text) <= 5
                 and w >= .24*width and h >= .16*width and w/len(text) >= .31*h
                 and not any(c in "!.…" for c in raw)):
@@ -7072,17 +7062,90 @@ class _MangaTranslatorBody_70:
                 pass
         return regions
 
+    @staticmethod
+    def _panel_line_quads(image, regions):
+        height, width = image.shape[:2]
+        seen = []
+        for r in regions:
+            if r.kind != "dialogue" or getattr(r, "no_touch", False):
+                continue
+            x, y, w, h = map(int, r.rect)
+            if w < 100 or w < 3 * h or h < 12 or w > 1600:
+                continue
+            if any(a <= x + w // 2 < b and c <= y + h // 2 < d for a, b, c, d in seen):
+                continue
+            patch = image[max(0, y) : y + h : 3, max(0, x) : x + w : 3]
+            if (
+                not patch.size
+                or (np.ptp(patch, axis=2) > 55).mean() < 0.48
+                or (patch.min(axis=2) > 190).mean() < 0.04
+            ):
+                continue
+            l, t = max(0, x - w // 10), max(0, y - min(900, w))
+            right, bottom = min(width, x + w + w // 8), min(height, y + h + min(900, w))
+            tile = image[t:bottom, l:right]
+            white = cv2.inRange(tile, (190, 190, 190), (255, 255, 255))
+            _, _, stats, _ = cv2.connectedComponentsWithStats(white)
+            glyphs = [
+                (a, b, c, d)
+                for a, b, c, d, n in stats[1:].tolist()
+                if 9 <= d <= min(100, h * 1.4) and 2 <= c <= d * 1.3 and n >= 0.12 * c * d
+            ]
+            rows = []
+            for a, b, c, d in sorted(glyphs, key=lambda g: g[1] + g[3] / 2):
+                if not rows or abs(b + d / 2 - rows[-1][0]) > 0.28 * d:
+                    rows.append((b + d / 2, []))
+                rows[-1][1].append((a, b, c, d))
+            candidates = []
+            for cy, chars in rows:
+                if len(chars) < 4:
+                    continue
+                chars.sort()
+                mh = float(np.median([g[3] for g in chars]))
+                if sum(0.78 * mh <= g[3] <= 1.24 * mh for g in chars) < 0.75 * len(chars):
+                    continue
+                if any(v[0] - u[0] - u[2] > 1.25 * mh for u, v in zip(chars, chars[1:])):
+                    continue
+                a, b, c, d = chars[0]
+                bullet = False
+                if c >= 0.70 * d and chars[1][0] - a - c > 0.18 * d:
+                    cols = (white[b : b + d, a : a + c] > 0).sum(axis=0)
+                    if cols[: c // 3].mean() > 2 * cols[-(c // 3) :].mean():
+                        bullet = True
+                        chars = chars[1:]
+                x0 = chars[0][0]
+                x1 = chars[-1][0] + chars[-1][2]
+                y0 = min(g[1] for g in chars)
+                y1 = max(g[1] + g[3] for g in chars)
+                if x1 - x0 < 2 * mh or (np.ptp(tile[y0:y1:2, x0:x1:2], axis=2) > 45).mean() < 0.28:
+                    continue
+                candidates.append((l + x0, t + y0, l + x1, t + y1, mh, bullet))
+            for a, b, c, d, mh, bullet in candidates:
+                peers = [
+                    row
+                    for row in candidates
+                    if abs(row[0] - a) < 2 * mh
+                    and abs(row[1] - b) < 5 * mh
+                    and 0.72 * mh <= row[4] <= 1.34 * mh
+                ]
+                if len(peers) < 3:
+                    continue
+                left, end = max(0, a - 2), min(width, c + int(0.32 * mh))
+                yield np.array(
+                    [[left, b - 1], [end, b - 1], [end, d + 1], [left, d + 1]], np.float32
+                ), bullet
+            if candidates:
+                seen.append((l, right, t, bottom))
+
     def _page_det_gap_pass(self, image: np.ndarray,
                            regions: List[TextRegion],
                            page_boxes: list) -> List[TextRegion]:
         _mode = os.environ.get("MANGA_PAGE_DET_RESCUE", "auto").strip().lower()
-        if _mode == "auto":
-            if _on_android() or self._ocr_gpu_active():
-                return []
-            if any(r.kind == "dialogue" and source_has_letters(r.source_text)
-                   for r in regions):
-                return []
-        elif _mode not in ("1", "on", "true", "yes", "force", "all"):
+        original_regions = regions
+        panel_only = _mode == "auto" and (
+            _on_android() or self._ocr_gpu_active() or
+            any(r.kind == "dialogue" and source_has_letters(r.source_text) for r in regions))
+        if _mode not in ("auto", "1", "on", "true", "yes", "force", "all"):
             return []
         _fn_det = getattr(self.ocr, "det_only", None)
         _fn_rec = getattr(self.ocr, "rec_only", None)
@@ -7134,7 +7197,9 @@ class _MangaTranslatorBody_70:
             return False
 
         bands: List[Tuple[int, int]] = []
-        if h_img <= 1400:
+        if panel_only:
+            bands = []
+        elif h_img <= 1400:
             bands.append((0, h_img))
         else:
             _chunk = 1120 if (h_img <= 6400
@@ -7148,9 +7213,28 @@ class _MangaTranslatorBody_70:
                     break
                 _yy = _y2 - _ov
 
-        quads: List[np.ndarray] = []
+        panel_rows = list(self._panel_line_quads(image, regions)) if panel_only else []
+        starts = {id(q) for q, bullet in panel_rows if bullet}
+        rebuild = []
+        retry = set()
+        for reg in regions if panel_rows else ():
+            if reg.kind != "dialogue" or getattr(reg, "no_touch", False):
+                continue
+            x, y, w, h = reg.rect
+            inside = [
+                q
+                for q, _ in panel_rows
+                if x <= q[:, 0].mean() <= x + w and y <= q[:, 1].mean() <= y + h
+            ]
+            if not inside:
+                continue
+            if len(inside) > 1 and any(id(q) in starts for q in inside):
+                rebuild.append(reg)
+                retry.update(map(id, inside))
+        recovered = set()
+        quads = [q for q, _ in panel_rows]
         _gap_skip_n = 0
-        for (_by1, _by2) in bands:
+        for _by1, _by2 in bands:
             _raise_if_stop()
             try:
                 _band = image[_by1:_by2]
@@ -7198,7 +7282,7 @@ class _MangaTranslatorBody_70:
                 if _qx2 - _qx1 < 10 or _qy2 - _qy1 < 8:
                     continue
                 _qa = max(1e-6, (_qx2 - _qx1) * (_qy2 - _qy1))
-                if _covered(_qx1, _qy1, _qx2, _qy2, _qa):
+                if id(_qf) not in retry and _covered(_qx1, _qy1, _qx2, _qy2, _qa):
                     continue
                 _lx1 = max(0, int(_qx1) - 3)
                 _ly1 = max(0, int(_qy1) - 3)
@@ -7210,6 +7294,8 @@ class _MangaTranslatorBody_70:
                 if _lc is None or _lc.size == 0:
                     continue
                 _tries = [_lc]
+                if panel_only and _lc.shape[1] > 1.6*_lc.shape[0]:
+                    _tries.insert(0, cv2.resize(_lc, None, fx=1.6, fy=1, interpolation=cv2.INTER_CUBIC))
                 try:
                     _ch_, _cw_ = _lc.shape[:2]
                     if _ch_ > 1.35 * _cw_ and _cw_ >= 10:
@@ -7244,7 +7330,7 @@ class _MangaTranslatorBody_70:
                     continue
                 _vis = re.sub(r"\s+", "", _rt)
                 _conf_min = 0.40 if len(_vis) <= 6 else 0.55
-                if _rc < _conf_min:
+                if _rc < (.76 if panel_only else _conf_min):
                     continue
                 try:
                     if bool(self._is_non_english_script(_rt)):
@@ -7313,14 +7399,55 @@ class _MangaTranslatorBody_70:
                     det_class="text_free",
                 )
                 _reg.ocr_score = float(_rc)
+                if panel_only:
+                    if _kind != "dialogue":
+                        continue
+                    recovered.add(id(_qf))
+                    _reg.bubble_style = "system"
+                    _reg.panel_start = id(_qf) in starts
+                    _reg.panel_light = True
+                    _reg.panel_retry = id(_qf) in retry
                 out.append(_reg)
             except Exception:
                 continue
+        if rebuild:
+            if retry <= recovered:
+                replaced = {id(r) for r in rebuild}
+                original_regions[:] = [r for r in original_regions if id(r) not in replaced]
+            else:
+                out = [r for r in out if not getattr(r, "panel_retry", False)]
+        if out and panel_only:
+            grouped = []
+            for row in out:
+                last = grouped[-1] if grouped else None
+                if last and last.panel_start and not row.panel_start:
+                    ax, ay, aw, ah = last.rect
+                    bx, by, bw, bh = row.rect
+                    if (
+                        -0.15 * bh <= by - ay - ah <= 0.55 * bh
+                        and ax - 2 * bh <= bx <= ax + bh // 3
+                        and ah < 5 * bh
+                    ):
+                        last.source_text += " " + row.source_text
+                        last.boxes.extend(row.boxes)
+                        last.ocr_polys.extend(row.ocr_polys)
+                        last.rect = (
+                            min(ax, bx),
+                            ay,
+                            max(ax + aw, bx + bw) - min(ax, bx),
+                            by + bh - ay,
+                        )
+                        continue
+                grouped.append(row)
+            out = grouped
         if out:
             try:
-                print(f"    [👁] detِ صفحه: {len(quads)} خط دیده شد، "
-                      f"{len(out)} خطِ بیرونِ حباب‌ها برگشت "
-                      f"({time.time() - _t0:.1f}s)", flush=True)
+                print(
+                    f"    [👁] detِ صفحه: {len(quads)} خط دیده شد، "
+                    f"{len(out)} خطِ بیرونِ حباب‌ها برگشت "
+                    f"({time.time() - _t0:.1f}s)",
+                    flush=True,
+                )
             except Exception:
                 pass
         return out
@@ -7372,7 +7499,6 @@ class _MangaTranslatorBody_70:
                           ocr_polys=[poly], det_class="text_free")
 
     def _retry_outline_ocr(self, image, region):
-        """Reread a short tilted caption only when a bright outline encloses ink."""
         rec = getattr(self.ocr, "rec_only", None)
         x, y, w, h = map(int, region.rect)
         if not callable(rec) or min(x, y) < 0 or not (30 <= h < w <= 520):
@@ -7392,8 +7518,6 @@ class _MangaTranslatorBody_70:
         page = crop.copy()
         page[inside == 0] = 255
         angle = float(region.angle)
-        # Look for a real valley between two rows after deskewing. A single
-        # detected polygon can otherwise return only the second line.
         best = None
         for deg in (angle, angle - 3, angle + 3):
             mat = cv2.getRotationMatrix2D((w/2, h/2), deg, 1)
@@ -7413,7 +7537,6 @@ class _MangaTranslatorBody_70:
             chunks = [single]
         else:
             _, flat, cut = best
-            # Leave a white margin at the split for the recognizer.
             chunks = [cv2.copyMakeBorder(part, 4, 4, 0, 0, cv2.BORDER_CONSTANT,
                                          value=(255, 255, 255))
                       for part in np.split(flat, [cut])]
@@ -7435,7 +7558,6 @@ class _MangaTranslatorBody_70:
 
     @staticmethod
     def _filter_bubble_rims(regions):
-        """Reject narrow edge strips sharing a row with a multi-line Latin bubble."""
         def bubble(r):
             return r.kind == "dialogue" and getattr(r, "det_class", "") == "text_bubble"
 
@@ -7455,8 +7577,6 @@ class _MangaTranslatorBody_70:
             return False
 
         def corner(box, rows):
-            # A tiny curved fragment in a corner can decode as an entire
-            # word. Compare it to the real lines, including diagonal rims.
             if len(rows) < 2:
                 return False
             x, y, w, h = box
@@ -7518,7 +7638,6 @@ class _MangaTranslatorBody_70:
 
     @staticmethod
     def _separate_ruby(region):
-        # Keep ruby masks for cleaning, but send the base characters only once.
         lines = getattr(region, "line_texts", None) or []
         if (len(lines) < 2 or len(lines) != len(region.ocr_polys)
                 or " ".join(lines) != region.source_text):
@@ -7539,7 +7658,6 @@ class _MangaTranslatorBody_70:
 
     @staticmethod
     def _join_japanese_tails(regions):
-        # A detached last kana can sort after completely unrelated bubbles.
         drop = set()
         for r in regions:
             if (r.kind != "dialogue" or r.det_class not in ("text_free", "text_bubble") or len(r.ocr_polys) < 2
@@ -7576,12 +7694,9 @@ class _MangaTranslatorBody_70:
             if r.kind != "dialogue" or len(r.ocr_polys) != 1:
                 continue
             x,y,w,h = cv2.boundingRect(np.int32(r.ocr_polys[0]))
-            # A narrow, rotated Latin hallucination on an otherwise empty drawing.
             if (h >= 2*w and abs(r.angle) >= 75 and w*h < .16*r.rect[2]*r.rect[3]
                     and getattr(r, "ocr_score", 1.) < .86 and re.fullmatch("[A-Za-z ]{3,}", r.source_text)):
                 r.kind, r.no_touch = "junk", True
-            # Keep faint, tiny signatures in the artwork. Never apply the
-            # contrast heuristic inside a speech bubble or to a full sentence.
             elif (r.det_class == "text_free" and h <= 20 and w <= 3*h
                   and len(r.source_text) <= 3 and not re.search("[!?。！？]", r.source_text)):
                 patch = image[max(0,y):y+h, max(0,x):x+w]
@@ -7590,7 +7705,6 @@ class _MangaTranslatorBody_70:
 
     @staticmethod
     def _vertical_gaps(image, region):
-        """Look for a missed left column or a short horizontal tail inside the balloon."""
         boxes = [cv2.boundingRect(np.int32(q)) for q in (getattr(region, "ocr_polys", None) or [])]
         if len(boxes) < 2 or any(h <= w*1.65 for x, y, w, h in boxes):
             return
@@ -7602,8 +7716,6 @@ class _MangaTranslatorBody_70:
         x, y, w, h = boxes[-1]
         left, top, width, height = region.rect
         cx = centers[-1] - pitch
-        # A thin horizontal stroke at the bottom may be part of the last
-        # kanji. Ask AR about the extended column instead of guessing the text.
         if region.det_class == "text_free" and top+height > y+h+.45*pitch:
             end = min(image.shape[0], top+height, round(y+h+pitch))
             tail = image[y+h:end, x:x+w]
@@ -7653,7 +7765,6 @@ class _MangaTranslatorBody_70:
         candidates = [(r, v, p, crop) for r in regions
                       if r.kind == "dialogue" and not getattr(r, "no_touch", False)
                       for v, p, crop in self._vertical_gaps(image, r)]
-        # Tight crops of isolated reactions can lose the margins AR expects.
         singles = []
         for r in regions:
             if (r.kind != "dialogue" or r.det_class != "text_bubble" or len(r.ocr_polys) != 1
@@ -7722,9 +7833,6 @@ class _MangaTranslatorBody_70:
             if min(w, h) <= 0:
                 continue
             score = getattr(r, "ocr_score", 1.)
-            # Some merges retain the geometry but lose the line-to-text
-            # mapping. Only discard an implausibly dense token when its
-            # small corner polygon shares a baseline with a wide first row.
             if (len(r.ocr_polys or ()) >= 4 and not getattr(r, "line_texts", None)
                     and r.det_class in ("", "text_bubble")):
                 token, _, rest = r.source_text.partition(" ")
@@ -7738,8 +7846,6 @@ class _MangaTranslatorBody_70:
                             and min(abs(a-x), abs(a+c-x-w)) < .07*w):
                         r.source_text = rest
                         r.ocr_polys = r.ocr_polys[1:]
-            # Single fragments near a measured multiline balloon. A narrow
-            # strip of the spiked outline may decode as a complete sentence.
             if r.det_class == "text_bubble" and len(r.ocr_polys or ()) in (1, 2):
                 if any((w <= .13*c and h <= .24*d and w <= 1.3*h
                         and min(abs(x-a), abs(x+w-a-c)) <= .07*c
@@ -7752,7 +7858,6 @@ class _MangaTranslatorBody_70:
 
     @staticmethod
     def _protect_printed_art(image, regions):
-        """Guard Latin OCR against invented words on patterned art and balloon rims."""
         width = image.shape[1]
         for r in regions:
             if r.kind != "dialogue":
@@ -7762,7 +7867,6 @@ class _MangaTranslatorBody_70:
                 continue
             word = (r.source_text or "").strip()
             score = getattr(r, "ocr_score", 1.)
-            # Mixed-height, illustrated logo and tiny credits in one detection.
             logo = (r.det_class == "text_free" and w > .62*width and h > .34*width
                     and 2 <= len(word.split()) <= 7 and len(r.ocr_polys or ()) >= 2)
             symbols = sum(c in "+*$^|~" for c in word)
@@ -7777,8 +7881,6 @@ class _MangaTranslatorBody_70:
                 continue
             chroma = np.mean(np.ptp(roi, axis=2) > 45)
             gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
-            # Ordinary black or white lettering on a colored panel still
-            # has contrasting ink. Protect dense low-contrast textures.
             contrast = np.mean((gray < 64) | (gray > 236))
             if noisy and chroma > .65 and contrast < (.25 if score < .85 and symbols else .12):
                 r.kind, r.no_touch = "junk", True
@@ -7790,10 +7892,7 @@ class _MangaTranslatorBody_70:
 
     @staticmethod
     def _protect_title_art(image, regions):
-        """Keep illustrated title lettering and its adjacent credit block intact."""
         height, width = image.shape[:2]
-        # Credits splash pages contain a cover, decorative lettering and
-        # several tiny staff badges. Keep the entire splash as printed.
         staff = sum(bool(re.match(r"^(?:PR|TL|TS|RD|CL|QC)\s*[|:]",
                                   (r.source_text or "").strip(), re.I)) for r in regions)
         if height <= 1.5*width and staff >= 3 and any(r.kind == "promo" for r in regions):
@@ -7811,8 +7910,6 @@ class _MangaTranslatorBody_70:
             if r.kind != "dialogue":
                 continue
             x, y, w, h = map(int, r.rect)
-            # A border or emblem can produce one implausibly short word.
-            # Do not let a low-confidence read paint over the illustration.
             word = (r.source_text or "").strip()
             if (getattr(r, "no_touch", False) or
                     (len(word) <= 10 and getattr(r, "ocr_score", 1.) < .65
@@ -7820,8 +7917,6 @@ class _MangaTranslatorBody_70:
                      and len(getattr(r, "ocr_polys", ()) or ()) <= 2)):
                 r.kind, r.no_touch = "junk", True
                 continue
-            # Oversized outlined sound effects can straddle the balloon
-            # border. Their single OCR polygon encloses sky and panel art.
             if (len(word) <= 9 and len(word.split()) == 1 and h >= .18*width
                     and .58*h <= w <= 1.8*h and len(r.ocr_polys or ()) == 1):
                 sample = image[max(0,y):y+h:3, max(0,x):x+w:3]
@@ -7987,15 +8082,10 @@ class _MangaTranslatorBody_70:
         if unique_regions:
             self._verify_angle_signs(image, unique_regions)
 
-        # Stack-aware reading-order sort:
-        # Regions in the same vertical column (horizontal overlap >= 45% of narrower width)
-        # MUST always be ordered strictly top-to-bottom so a lower line never precedes an upper line.
-        # Side-by-side regions are grouped into rows by vertical center overlap and sorted RTL or LTR.
         if len(unique_regions) > 1:
             _rtl = (self.reading_order == "rtl")
             _ordered = []
             _rem = list(unique_regions)
-            # First sort coarsely by top y so row anchors start from the top of the page.
             _rem.sort(key=lambda r: (r.rect[1], -(r.rect[0] + r.rect[2]) if _rtl else r.rect[0]))
             while _rem:
                 _anc = _rem.pop(0)
@@ -8010,7 +8100,6 @@ class _MangaTranslatorBody_70:
                     _vy = max(0, min(_ay2, _cy2) - max(_ay1, _cy1))
                     _min_w = max(1, min(_aw, _cw))
                     _min_h = max(1, min(_ah, _ch))
-                    # Same vertical stack (e.g. stacked system lines): NEVER put in same row!
                     if _hx / float(_min_w) >= 0.45:
                         _stay.append(_cand)
                     elif _vy / float(_min_h) >= 0.45:
@@ -8195,8 +8284,6 @@ class _MangaTranslatorBody_70:
                     time.sleep(0.6)
 
         translated_regions = [r for r in dialogue_regions if r.translated_text]
-        # On an incomplete stream leave untranslated lettering in the
-        # original artwork. Never typeset a guessed OCR string as a fallback.
         if final and precleaned is not None and len(translated_regions) < len(dialogue_regions):
             precleaned = None
         _clean_regions = translated_regions

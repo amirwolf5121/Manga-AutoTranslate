@@ -236,7 +236,7 @@ async function copyCode(){
 }
 $('copyCode').onclick=copyCode;
 $('deviceLink').onclick=e=>{
- // Windows handles a real new-window link, independently of the automatic launcher.
+ 
  if(statusData.android){
   e.preventDefault();location.href=$('deviceLink').href
  }else if(!statusData.windows && $('code').textContent){
@@ -251,7 +251,7 @@ function renderDevice(a){
  const code=a.Code||'';
  $('device').hidden=a.Busy!=='login'&&!code;
  $('codeRow').hidden=$('confirm').hidden=!code;
- // Status polling must not clear a selection made for manual copying.
+ 
  if($('code').textContent!==code){
   $('code').textContent=code;
   $('copyCode').textContent=t('copy')
@@ -302,8 +302,8 @@ for(const op of ['start','stop','login','logout'])$(op).onclick=async()=>{
  warn('');auto=op==='start'?slot:-1;
  try{await api(op);await refresh();if(op==='login')setTimeout(refresh,600)}catch{warn('failed')}
 };
-// The Windows host owns a separate top-level WebView. Never give the
-// untrusted reader the launcher's profile bridge or execute its messages.
+
+
 const winReader=window.chrome?.webview?.postMessage?window.chrome.webview:null;
 let readerOwner=null;
 function originalSite(raw){
@@ -362,7 +362,7 @@ addEventListener('message',async e=>{
    }
    if(d.ack&&d.proof===dest.Proof)pendingFlush?.();
   }else if(d.type==='mtStorageError')warn('storageError');
-  // Older web pages only understand the Android flag for native site opening.
+  
   else if(d.type==='mtShellPing')e.source.postMessage({type:'mtShellPong',shell:'neutralino',android:statusData.android||!!winReader,nativeBrowser:!!winReader,direct},e.origin);
   else if((d.type==='mtOpenSite'||d.type==='mtOpenSys')&&/^https:\/\//.test(d.url)){
    const address=d.type==='mtOpenSite'?originalSite(d.url):d.url;

@@ -5,11 +5,11 @@ on:
 
 jobs:
   sync:
-    if: github.repository == 'amirwolf512k/Manga-AutoTranslate'
+    if: github.repository == 'amirwolf5122/Manga-AutoTranslate'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      SRC_REPO: amirwolf512k/Manga-AutoTranslate
+      SRC_REPO: amirwolf5122/Manga-AutoTranslate
       DST_REPO: amirwolf5122/Manga-AutoTranslate
     steps:
       - name: Mirror app, clouds, and models releases
@@ -26,7 +26,6 @@ jobs:
             GH_TOKEN="$SRC_TOKEN" gh release download "$tag" -R "$SRC_REPO" -D "/tmp/sync_$tag"
             ls -lh "/tmp/sync_$tag"
 
-            # Remove any draft release with the same tag on destination so the published tag is clean
             GH_TOKEN="$DST_TOKEN" python3 - <<PY
           import json, os, urllib.request
           tok = os.environ["DST_TOKEN"]
@@ -40,7 +39,6 @@ jobs:
                   print(f"Deleted stale draft release {r['id']} for {tag}")
           PY
 
-            # Create or update published release on destination
             if ! GH_TOKEN="$DST_TOKEN" gh release view "$tag" -R "$DST_REPO" >/dev/null 2>&1; then
               GH_TOKEN="$DST_TOKEN" gh release create "$tag" -R "$DST_REPO" \
                 --target main --title "$tag" --notes "Synced $tag assets"
@@ -49,7 +47,6 @@ jobs:
                 --target main --draft=false
             fi
 
-            # Upload all downloaded assets with --clobber
             GH_TOKEN="$DST_TOKEN" gh release upload "$tag" /tmp/sync_"$tag"/* -R "$DST_REPO" --clobber
             echo "=== DONE: $tag ==="
           done

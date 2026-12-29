@@ -115,11 +115,30 @@ def _fetch_mirrors(name, min_size=8, timeout=20):
             last_err = e
     raise last_err if last_err else RuntimeError("همهٔ منابع ناموفق")
 
+def _review_compatible(sec_dir, version):
+    if _cmp_ver(version, "1.14.651") < 0:
+        return True
+    try:
+        with open(os.path.join(sec_dir, "reader_review.py"), "rb") as f:
+            return _review_helpers(f.read())
+    except OSError:
+        return False
+
+
+def _review_helpers(data):
+    return all(b"def " + name + b"(" in data for name in
+               (b"review_bounds", b"lettering_overflow", b"series_chapter",
+                b"previous_dialogue", b"remember_dialogue"))
+
+
 def _update_engine_sections(upd_dir, engine_ver, bundled_ver):
 
     sec_dir = os.path.join(upd_dir, "manga_sections")
     stamp = os.path.join(upd_dir, ".ver_manga_sections")
     bundled_ver = str(bundled_ver or "0").strip()
+    current = _pyfile_ver(os.path.join(sec_dir, "00_base.py"))
+    if current != "0" and _cmp_ver(engine_ver or "0", current) < 0:
+        return
 
 
 
@@ -154,7 +173,8 @@ def _update_engine_sections(upd_dir, engine_ver, bundled_ver):
         return
     try:
         with open(stamp, encoding="utf-8") as f:
-            if f.read().strip() == engine_ver and os.path.isdir(sec_dir):
+            if (f.read().strip() == engine_ver and current == engine_ver
+                    and _review_compatible(sec_dir, engine_ver)):
                 return
     except Exception:
         pass
@@ -173,6 +193,10 @@ def _update_engine_sections(upd_dir, engine_ver, bundled_ver):
     for n in names:
         try:
             data = _fetch_mirrors("manga_sections/" + n, min_size=64)
+            if n == "00_base.py" and _read_ver_from_str(data[:8192].decode("utf-8", "ignore")) != engine_ver:
+                raise ValueError("Engine version mismatch")
+            if n == "reader_review.py" and _cmp_ver(engine_ver, "1.14.651") >= 0 and not _review_helpers(data):
+                raise ValueError("Reader version mismatch")
             with open(os.path.join(sec_dir, n + ".new"), "wb") as f:
                 f.write(data)
             staged.append(n)
@@ -266,6 +290,13 @@ def apply_updates(files_dir):
         traceback.print_exc()
 
 
+
+    if engine_remote_ver:
+        sections = os.path.join(upd_dir, "manga_sections")
+        if (_pyfile_ver(os.path.join(sections, "00_base.py")) != engine_remote_ver
+                or not _review_compatible(sections, engine_remote_ver)):
+            _log("نسخهٔ موتور با بخش‌ها سازگار نیست. نسخهٔ فعلی حفظ شد.")
+            return upd_dir
 
     for name in _UPDATE_FILES:
         p = os.path.join(upd_dir, name)

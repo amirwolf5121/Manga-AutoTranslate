@@ -1,5 +1,5 @@
 #pragma once
-// The offline PC reader and Cloud use the same DOM collector and page chooser.
+
 static const wchar_t *MT_COLLECT_JS =
 L"(function(){"
 L"var W=window;"

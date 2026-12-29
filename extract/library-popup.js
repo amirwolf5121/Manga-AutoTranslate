@@ -1,6 +1,6 @@
 ;(() => {
   const el = id => document.getElementById(id)
-  // Only the extension popup accesses this store. The device key is non-exportable.
+  
   async function vault(mode, value) {
     const db = await new Promise((resolve, reject) => {
       const req = indexedDB.open('mtTranslation', 1)
@@ -29,8 +29,8 @@
       }
     } finally { db.close() }
   }
-  // Executed in the extension's isolated world, bound to the exact document
-  // inspected when the popup opened. Never copy a session ID or entire form.
+  
+  
   function transfer(op, origin, fields, data) {
     if (location.origin !== origin || !isSecureContext || self !== top ||
         !['manga_api_keys','manga_inp_path','mt_source_mount'].every(id => document.getElementById(id))) return null

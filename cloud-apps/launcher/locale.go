@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-//go:embed locales.json
+
 var catalogJSON []byte
 
-// Keep the full set in the binary, but only pass the chosen language over
-// the loopback connection. The phone needs no translation service at runtime.
+
+
 type languageOption struct {
 	Code string `json:"code"`
 	Name string `json:"name"`
@@ -56,7 +56,7 @@ func (c *controller) language(w http.ResponseWriter, requested string, preferred
 	readError := false
 	if code == "" {
 		data, err := c.profile(false, nil, nil)
-		// Still render the launcher if the settings file cannot be read.
+		
 		readError = err != nil
 		code = data["mt.ui"]
 		if catalog.Messages[code] == nil {

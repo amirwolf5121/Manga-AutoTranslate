@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// One local profile per installation. GitHub only starts the web session.
+
 type settings map[string]string
 
 func readSettings(file string) (settings, error) {
@@ -33,8 +33,8 @@ func storeSettings(file string, data settings) error {
 	return writePrivate(file, raw)
 }
 
-// Merge the old per-login libraries once, newest settings first. Leave
-// the previous files intact as a backup. Never reimport after a deletion.
+
+
 func (c *controller) readProfile() (settings, error) {
 	path := filepath.Join(c.base, "profile.json")
 	if _, err := os.Stat(path); !os.IsNotExist(err) {

@@ -1,5 +1,4 @@
 
-"""Reader corrections. One worker per viewer, one provider call per ready batch."""
 from collections import deque
 import base64
 from pathlib import Path
@@ -201,7 +200,6 @@ class _Session:
         inst._chapter_brief = str(chapter.get("brief") or "")[:1400]
         self.context = (inst._glossary_prompt_block()[:4000] + inst._brief_prompt_block()
                         if hasattr(inst, "_glossary_prompt_block") else "")
-        # Include nearby speech, not the old translation of the selected line.
         refs = []
         sources = {r.source_text for _, r in items}
         for page in getattr(self, "selection_pages", []):
@@ -269,7 +267,6 @@ class _Session:
         j = self.ctx.get("job") or {}
         imgs = list(j.get("images") or [])
         path = os.path.abspath(page_path)
-        # During streaming the reader opens live pages before job.images exists.
         match = re.fullmatch(r"live_(\d+)\.jpg", os.path.basename(path))
         if match:
             slot = int(match[1])
@@ -278,7 +275,6 @@ class _Session:
                 return live, slot
         for i, p in enumerate(imgs, 1):
             if p and os.path.abspath(str(p)) == path:
-                # The output list can omit failed pages. Keep the actual slot.
                 match = re.match(r"^(\d{4,})_", os.path.basename(path))
                 return str(p), int(match[1]) if match else i
         return "", 0
@@ -294,7 +290,6 @@ class _Session:
         raise ValueError("اصل این صفحه موجود نیست. فصل را دوباره پردازش کنید.")
 
     def original_preview(self, params):
-        """Return just the visible source slice. No client-supplied file reads."""
         if self.ctx.get("platform") == "android":
             path, slot = self._out_page_android(str(params.get("page") or ""))
             page_i = slot-1
@@ -303,7 +298,6 @@ class _Session:
             path = self._live_page(page_i) if page_i >= 0 else ""
         if not path:
             raise ValueError("صفحه پیدا نشد")
-        # A preview needs just the display dimensions, not a second bitmap.
         try:
             from PIL import Image
             with Image.open(path) as display:
@@ -488,8 +482,6 @@ class _Session:
             pass
 
     def _worker(self):
-        # Search, comparison, undo and export need no OCR models or provider.
-        # Initialize the engine on the first selection, especially on mobile.
         while not self.closed:
             batch = []
             with self.qcond:
@@ -559,7 +551,6 @@ class _Session:
                         "phase": "queued"})
         if (all(i.get("manual") for i in batch) and not getattr(self, "eng", None)
                 and getattr(self, "cfg", None) and not self.cfg.get("api_key")):
-            # Offline corrections use the local OCR/renderer even with no API key.
             orig = self.cfg
             try:
                 self.cfg = dict(orig, provider="ollama", model="", api_base="")
@@ -570,7 +561,6 @@ class _Session:
         else:
             inst = self._engine()
 
-        # One gesture = one source crop and one translation, even on one page.
         page_states = []
         for it in batch:
             try:
@@ -606,7 +596,6 @@ class _Session:
                 self._emit({"kind": "error", "msg": str(e)[:200]})
 
     def _selection_state(self, inst, item):
-        """Read only the selected pixels, in display order, as one OCR crop."""
         rid = item["rid"]
         self._emit({"kind": "region", "rid": rid, "phase": "ocr"})
         crops, offsets = [], []
@@ -624,7 +613,6 @@ class _Session:
                     img, live, part["k"], part["fx"], part["fy"],
                     part["fw"], part["fh"], part["sliced"])
             x, y, r, b = rect
-            # Map from output coordinates, but recognize at source resolution.
             src = self._original(part["page_i"])
             sy = src.shape[0] / img.shape[0]
             sx = src.shape[1] / img.shape[1]
@@ -651,8 +639,6 @@ class _Session:
                 "entries": [{"rid": rid, "rect": rect, "regions": regs}]}
 
     def _ocr_region(self, inst, img, rect):
-        # The crop is already bounded by the gesture. Use the recognizer's
-        # complete reading order, even when per-line metadata is incomplete.
         if min(img.shape[:2]) < 5:
             return []
         text, polys = inst._ocr_crop(img, rect, page_cache={})[:2]
@@ -782,7 +768,6 @@ class _Session:
         result = inst.render_translations(cleaned, regs, img)
         if self.closed:
             return
-        # Reload after earlier selections so each patch preserves the rest.
         pages = {}
         for part, rect, start, end in st["offsets"]:
             path = part["page_path"]
@@ -842,7 +827,6 @@ class _Session:
             review.save(review.page_record(live, part["page_i"]+1), data)
 
     def _remember(self, step):
-        # Keep the exact encoded bytes: repeated undo/redo never recompresses a page.
         if not hasattr(self, "undo"):
             self.undo, self.redo = [], []
         self.redo.clear()
@@ -1197,7 +1181,6 @@ def _api_model(sess, params):
 
 
 def retouch_api(op, params_json):
-    """نقطهٔ ورودِ اندروید (bridge.retouch_api)."""
     try:
         params = json.loads(params_json) if params_json else {}
     except Exception:

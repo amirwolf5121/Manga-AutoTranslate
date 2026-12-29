@@ -1,4 +1,3 @@
-"""Local quality checks, page index and explicit export for reader edits."""
 import json
 import os
 import re
@@ -33,7 +32,6 @@ def read(path):
 
 
 def mark_residue(original, cleaned, regions):
-    """Check only OCR polygons, before lettering, never modify artwork."""
     import numpy as np
     import cv2
     for region in regions:
@@ -110,7 +108,6 @@ def cache_record(output):
 
 
 def record(live, slot, output, regions=None, shape=None):
-    """Reuse the index only if it belongs to this exact rendered file."""
     if not live:
         return
     try:
@@ -143,7 +140,6 @@ def export_plan(live, output, pages, folder, glossary, brief):
     if not live:
         return
     try:
-        # Never reconstruct a partial archive for chapters that mix cached jobs.
         valid = all(Path(p).parent == Path(folder) for p in pages)
         plan = dict(files=[[Path(p).parent.name, Path(p).name] for p in pages] if valid else [],
                     glossary=glossary, brief=brief, stamp=os.stat(output).st_mtime_ns)
@@ -153,7 +149,6 @@ def export_plan(live, output, pages, folder, glossary, brief):
 
 
 def export(live, output, cache, engine):
-    """Rewrite only an unchanged, finished job's archive, preserving page order."""
     plan_path = Path(live)/".originals"/"chapter.json"
     plan = read(plan_path)
     dest = Path(output)
@@ -191,7 +186,6 @@ def export(live, output, cache, engine):
 
 
 def series_chapter(source, target, output):
-    """Only reuse context within a known title, target and user output directory."""
     from hashlib import sha256
     from urllib.parse import urlsplit, unquote
     if not source or len(str(source).splitlines()) != 1:
@@ -252,7 +246,6 @@ def remember_dialogue(series, pages):
 
 
 def review_bounds(image, box):
-    """Snapshot a small margin around the allowed layout, not the entire page."""
     if box is None:
         return None
     x, y, w, h = map(int, box)

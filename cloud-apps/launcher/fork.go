@@ -27,8 +27,8 @@ func (f repository) owned(owner string) string {
 	return ""
 }
 
-// GitHub can redirect a renamed repo. Verify the canonical owner and parent
-// again through REST before changing permissions, syncing or dispatching.
+
+
 func (a *account) findFork(ctx context.Context, owner string) string {
 	const q = "query($cursor:String){viewer{repositories(first:100,after:$cursor,isFork:true,ownerAffiliations:[OWNER]){nodes{nameWithOwner parent{nameWithOwner}} pageInfo{hasNextPage endCursor}}}}"
 	cursor := ""
@@ -153,8 +153,8 @@ func (a *account) selectFork(ctx context.Context, owner string) (string, error) 
 const bridgePath = ".github/workflows/manga-cloud.yml"
 const bridgeWorkflow = "/actions/workflows/manga-cloud.yml"
 
-// Exact GitHub blob of the pre-clock compatibility workflow. Only this
-// previous managed revision can be upgraded without touching user edits.
+
+
 const beforeCompactBlob = "d6b3b6a6174bd0733d55e3599cd37fa67455c5d8"
 const beforeClockBlob = "7bf6dd7dd62743317a0717f2402c009a784a9268"
 
@@ -175,7 +175,7 @@ func (a *account) checkBridge(ctx context.Context, repo, rev string) (string, er
 	return "", nil
 }
 
-// The only permitted local delta is the unmodified compatibility workflow.
+
 func (a *account) compareFork(ctx context.Context, repo, base, head string) (bool, error) {
 	if base == head {
 		return false, nil
@@ -202,4 +202,104 @@ func (a *account) compareFork(ctx context.Context, repo, base, head string) (boo
 		return false, err
 	}
 	return comp.Status == "diverged", nil
+}
+
+
+
+type forkRevision struct {
+	SHA    string
+	Commit struct {
+		Tree    struct{ SHA string }
+		Message string
+	}
+	Author  struct{ Login string }
+	Parents []struct{ SHA string }
+}
+
+const syncMessage = "Sync Manga Cloud release "
+
+func (r forkRevision) release() bool {
+	owner, _, _ := strings.Cut(upstream, "/")
+	return r.Parents != nil && len(r.Parents) == 0 && strings.EqualFold(r.Author.Login, owner) &&
+		strings.HasPrefix(r.Commit.Message, "Manga AutoTranslate ") && len(r.Commit.Tree.SHA) == 40
+}
+
+func (a *account) syncSnapshot(ctx context.Context, repo string, base, head forkRevision) (string, error) {
+	if !base.release() || len(head.SHA) != 40 || strings.EqualFold(repo, "repos/"+upstream) {
+		return "", conflict
+	}
+	
+	
+	if len(head.Parents) == 1 && head.Commit.Message == "Set up Manga Cloud compatibility workflow" {
+		parent := head.Parents[0].SHA
+		if _, err := a.compareFork(ctx, repo, parent, head.SHA); err != nil {
+			return "", err
+		}
+		var prior forkRevision
+		if err := a.get(ctx, repo+"/commits/"+parent, &prior); err != nil {
+			return "", err
+		}
+		if prior.SHA != parent {
+			return "", conflict
+		}
+		head.Commit = prior.Commit
+		head.Author = prior.Author
+		head.Parents = prior.Parents
+	}
+	if !head.release() {
+		if len(head.Parents) != 2 || head.Commit.Message != syncMessage+head.Parents[1].SHA {
+			return "", conflict
+		}
+		var previous forkRevision
+		if err := a.get(ctx, repo+"/commits/"+head.Parents[1].SHA, &previous); err != nil {
+			return "", err
+		}
+		if !previous.release() || previous.Commit.Tree.SHA != head.Commit.Tree.SHA {
+			return "", conflict
+		}
+	}
+	if _, err := a.workflowSource(ctx, "repos/"+upstream, base.SHA); err != nil {
+		return "", err
+	}
+	a.say("updatingFork")
+	
+	
+	var merged struct {
+		SHA  string
+		Tree struct{ SHA string }
+	}
+	if err := a.call(ctx, &merged, "api", "-X", "POST", repo+"/git/commits",
+		"-f", "message="+syncMessage+base.SHA, "-f", "tree="+base.Commit.Tree.SHA,
+		"-f", "parents[]="+head.SHA, "-f", "parents[]="+base.SHA); err != nil {
+		return "", err
+	}
+	if len(merged.SHA) != 40 || merged.Tree.SHA != base.Commit.Tree.SHA {
+		return "", conflict
+	}
+	if err := a.call(ctx, nil, "api", "-X", "PATCH", repo+"/git/refs/heads/main", "-f", "sha="+merged.SHA, "-F", "force=false"); err != nil {
+		return "", err
+	}
+	return a.waitForMain(ctx, repo, head.SHA, merged.SHA)
+}
+
+func (a *account) waitForMain(ctx context.Context, repo, old, want string) (string, error) {
+	for i := 0; i < 6; i++ {
+		if i > 0 {
+			if err := pause(ctx, time.Second); err != nil {
+				return "", err
+			}
+		}
+		var current struct{ SHA string }
+		if err := a.get(ctx, repo+"/commits/main", &current); err != nil {
+			return "", err
+		}
+		if current.SHA == old {
+			continue
+		}
+		if len(current.SHA) != 40 || want != "" && current.SHA != want {
+			return "", conflict
+		}
+		return current.SHA, nil
+	}
+	return "", conflict
 }

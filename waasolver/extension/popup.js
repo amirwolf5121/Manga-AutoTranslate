@@ -50,7 +50,6 @@ function emailFromHtml(html) {
   return null;
 }
 
-/* --------------------------- probe layers ---------------------------- */
 
 async function fetchProbe(n) {
   const resp = await fetch(AI_URL + "?authuser=" + n, {

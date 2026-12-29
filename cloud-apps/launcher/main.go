@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-//go:embed index.html
+
 var page []byte
 var cli string
 
@@ -306,7 +306,7 @@ func main() {
 		}
 		if b, e := os.ReadFile(filepath.Join(a.dir, "session.json")); e == nil {
 			json.Unmarshal(b, &a.state)
-			// Pre-648 saved localized prose, which cannot follow language switches.
+			
 			if strings.IndexFunc(a.Message, func(r rune) bool { return r > 127 }) >= 0 {
 				a.Message = ""
 				if a.Name != "" {
@@ -352,7 +352,7 @@ func main() {
 		openURL(link)
 		select {}
 	}
-	// Wait for any in-progress file replacement before leaving the process.
+	
 	c.updates.install.Lock()
 	c.updates.install.Unlock()
 }

@@ -828,7 +828,7 @@ tick()
                 browserLabels = pack.getJSONObject("strings")
                 window.decorView.layoutDirection = if (pack.optBoolean("rtl"))
                     android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
-            } catch (_: Exception) { /* Original labels are available offline. */ }
+            } catch (_: Exception) {  }
         }
 
         val root = LinearLayout(this).apply {

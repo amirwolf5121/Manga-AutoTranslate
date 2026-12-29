@@ -650,8 +650,6 @@ def _ov_ocr_wanted() -> bool:
 
 
 def _ensure_ov2_ar_runtime():
-    # Standalone launchers do not install requirements.txt. Only install
-    # missing components once the user selects a supported OCR language.
     if _IS_ANDROID or getattr(sys, "frozen", False):
         return
     missing = []

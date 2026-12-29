@@ -10,8 +10,8 @@ import (
 	"strings"
 )
 
-// Only the packaged desktop distributions are supported. Never unpack arbitrary
-// archive paths, links or user configurations into the application directory.
+
+
 func extractDesktop(file, stage, system string) ([]string, error) {
 	exe := ""
 	if system == "windows" {
@@ -113,8 +113,8 @@ func extractDesktop(file, stage, system string) ([]string, error) {
 	return files, nil
 }
 
-// The portable app continues running from its mapped files until the user
-// reopens it. Replace the launcher last. Preserve backups if rollback fails.
+
+
 func installDesktop(file, dir, system string) error {
 	if dir == "" {
 		return badUpdate

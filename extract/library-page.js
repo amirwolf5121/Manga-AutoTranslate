@@ -11,8 +11,8 @@
     const marker = 'mtLibraryRestoring'
     const reloading = sessionStorage.getItem(marker) === String(offer.rev)
     sessionStorage.removeItem(marker)
-    // No page-controlled flag may authorize an import. A reload only
-    // resumes synchronization for previously popup-linked origins.
+    
+    
     if (reloading && !offer.linked) return
     if (!reloading) {
       if (document.hidden) {
@@ -52,7 +52,7 @@
       try {
         const result = await send('update', { rev, data: delta })
         if (!result?.rev) {
-          // Another tab has a newer snapshot. Never overwrite it from stale state.
+          
           stopped = true
           clearInterval(timer)
           return
@@ -70,7 +70,7 @@
     observer.disconnect()
     connect().catch(() => {})
   }
-  // Recording and the popup may both be idle. Gradio may mount late.
+  
   observer = new MutationObserver(detect)
   observer.observe(document.documentElement, { childList: true, subtree: true })
   detect()

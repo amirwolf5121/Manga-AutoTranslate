@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-// Release builds inject VERSION. The launcher never accepts a URL from a web page.
+
 var buildCode = "0"
 var buildName = "dev"
 
@@ -116,8 +116,8 @@ func releaseFile(ctx context.Context, rawURL string) (io.ReadCloser, error) {
 	return res.Body, nil
 }
 
-// VERSION announces a build. Only accept hashes for that exact published
-// release, since the main branch may advance before packaging finishes.
+
+
 func readRelease(ctx context.Context, current int) (manifest, error) {
 	var m manifest
 	body, err := releaseFile(ctx, versionURL)

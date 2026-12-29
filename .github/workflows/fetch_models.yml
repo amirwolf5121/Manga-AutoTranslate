@@ -41,7 +41,6 @@ jobs:
           pd="https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/paddle"
           hf="https://huggingface.co"
 
-          # RapidOCR / ModelScope models
           curl -fL --retry 3 -o models/PP-OCRv6_det_small.onnx        "$base/PP-OCRv6/det/PP-OCRv6_det_small.onnx"
           curl -fL --retry 3 -o models/PP-OCRv6_rec_small.onnx        "$base/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx"
           curl -fL --retry 3 -o models/ch_ppocr_mobile_v2.0_cls_mobile.onnx "$base/PP-OCRv4/cls/ch_ppocr_mobile_v2.0_cls_mobile.onnx"
@@ -58,31 +57,26 @@ jobs:
           curl -fL --retry 3 -o models/japan_dict.txt                 "$pd/PP-OCRv4/rec/japan_PP-OCRv4_rec_mobile/japan_dict.txt"
           curl -fL --retry 3 -o models/arabic_dict.txt                "$pd/PP-OCRv4/rec/arabic_PP-OCRv4_rec_mobile/arabic_dict.txt"
 
-          # PP-OCRv6 medium (det + rec + yml + chars)
           curl -fL --retry 3 -o models/PP-OCRv6_medium_det_onnx.onnx     "$hf/PaddlePaddle/PP-OCRv6_medium_det_onnx/resolve/main/inference.onnx"
           curl -fL --retry 3 -o models/PP-OCRv6_medium_rec_onnx.onnx     "$hf/PaddlePaddle/PP-OCRv6_medium_rec_onnx/resolve/main/inference.onnx"
           curl -fL --retry 3 -o models/PP-OCRv6_medium_rec_inference.yml "$hf/PaddlePaddle/PP-OCRv6_medium_rec_onnx/resolve/main/inference.yml"
           python3 -c "import yaml,io; d=yaml.safe_load(io.open('models/PP-OCRv6_medium_rec_inference.yml',encoding='utf-8')); ch=d['PostProcess']['character_dict']; assert len(ch)==18708, len(ch); io.open('models/ppocrv6_chars.txt','w',encoding='utf-8').write('\n'.join(ch)+'\n')"
 
-          # PP-OCRv6 tiny (det + rec + chars)
           curl -fL --retry 3 -o models/PP-OCRv6_tiny_det.onnx "$hf/PaddlePaddle/PP-OCRv6_tiny_det_onnx/resolve/main/inference.onnx"
           curl -fL --retry 3 -o models/PP-OCRv6_tiny_rec.onnx "$hf/PaddlePaddle/PP-OCRv6_tiny_rec_onnx/resolve/main/inference.onnx"
           curl -fL --retry 3 -o /tmp/v6_tiny_rec.yml "$hf/PaddlePaddle/PP-OCRv6_tiny_rec_onnx/resolve/main/inference.yml"
           python3 -c "import yaml,io; d=yaml.safe_load(io.open('/tmp/v6_tiny_rec.yml',encoding='utf-8')); ch=d['PostProcess']['character_dict']; assert len(ch)==6904, len(ch); io.open('models/ppocr_keys_v6_tiny_utf8.txt','w',encoding='utf-8').write('\n'.join(ch)+'\n')"
 
-          # PP-OCRv5 Korean (HF mirror + chars)
           curl -fL --retry 3 -o models/PP-OCRv5_korean_rec.onnx "$hf/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx"
           curl -fL --retry 3 -o /tmp/ko_v5_rec.yml "$hf/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx/resolve/main/inference.yml"
           python3 -c "import yaml,io; d=yaml.safe_load(io.open('/tmp/ko_v5_rec.yml',encoding='utf-8')); ch=d['PostProcess']['character_dict']; assert len(ch)==11945, len(ch); io.open('models/korean_chars.txt','w',encoding='utf-8').write('\n'.join(ch)+'\n')"
 
-          # Bubble/text detectors & cleanup models (LaMa ONNX + big-lama.pt)
           curl -fL --retry 3 -o models/detector-v4-s_int8.onnx "$hf/ogkalu/comic-text-and-bubble-detector/resolve/main/detector-v4-s_int8.onnx"
           curl -fL --retry 3 -o models/detector.onnx           "$hf/ogkalu/comic-text-and-bubble-detector/resolve/main/detector.onnx"
           curl -fL --retry 3 -o models/lama_fp32.onnx          "$hf/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx"
           curl -fL --retry 3 -o models/lama-manga.onnx         "$hf/mayocream/lama-manga-onnx/resolve/main/lama-manga.onnx"
           curl -fL --retry 3 -o models/big-lama.pt             "https://github.com/enesmsahin/simple-lama-inpainting/releases/download/v0.1.0/big-lama.pt"
 
-          # OpenOCRv2-CTC (rec + vocab)
           curl -fL --retry 3 -o models/openocrv2_rec_ctc.onnx          "$hf/bukuroo/OpenOCRv2-ONNX/resolve/main/openocrv2_rec_ctc.onnx"
           curl -fL --retry 3 -o models/openocrv2_ctc_characters.json   "$hf/bukuroo/OpenOCRv2-ONNX/resolve/main/openocrv2_ctc_characters.json"
 

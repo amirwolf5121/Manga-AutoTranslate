@@ -439,7 +439,6 @@ def extract(path_or_source, is_source=False):
 
         if kind in _WIDGETS:
             fid = _lit(kw.get("elem_id")) or _assign_name(stack) or ("f%d" % node.lineno)
-            # Android builds the two searchable language selectors natively.
             if fid in ("mt_ui_lang", "mt_target_lang"):
                 continue
             if tag and not str(fid).endswith("_" + tag):
@@ -524,7 +523,7 @@ def extract(path_or_source, is_source=False):
 
     _HIDDEN = {"mt_library_request", "mt_library_response", "manga_sid", "manga_sid_holder", "sid_holder", "manga_reader_url",
                "sid_box", "session_id", "manga_test_key_out",
-               "mt_browser_url"}
+               "mt_browser_url", "manga_live_log", "log_box"}
     sections = []
     cur = {"title": "تنظیمات", "fields": []}
     seen_ids = {}

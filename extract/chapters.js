@@ -1,5 +1,5 @@
-// Shared by MV3, the desktop webview and both Android readers.
-// Only link text and public, same-origin chapter URLs are inspected.
+
+
 function mtChapterPicker(send, doc = document, download = null) {
   const win = doc.defaultView
   const rows = new Map(), selected = new Set()
@@ -39,10 +39,10 @@ function mtChapterPicker(send, doc = document, download = null) {
     <button id="reset" aria-label="لغو انتخاب‌ها">✕</button><output></output></section>`
   const $ = sel => root.querySelector(sel)
   const message = s => { $('output').textContent = s }
-  // Only entered after an explicit device-download click. A same-origin frame
-  // lets the original site's reader do its normal lazy loading.
+  
+  
   let running = false, stop = false, frame
-  // Remain in the user's browser. No session data or verification answers are read.
+  
   const viewer = create('div')
   viewer.style.cssText = 'all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;background:#0f172a!important;display:flex!important;flex-direction:column!important'
   const controls = create('div')
@@ -88,7 +88,7 @@ function mtChapterPicker(send, doc = document, download = null) {
     }
     await waitForReader()
     await sleep(450)
-    // A second challenge may navigate the frame even during page collection.
+    
     while (true) {
       guard()
       if(frame.contentDocument!==d)await waitForReader()

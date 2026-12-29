@@ -931,8 +931,6 @@ class _MangaTranslatorBody_85:
                         and abs(float(np.median(lft_v)) - float(np.median(rgt_v))) > _max_grad):
                     return None
             med = np.median(bgr_in, axis=0)
-            # A white majority inside an oversized mask is insufficient
-            # evidence for paper when its outer edge crosses colored art.
             if med.min() >= 230 and cv2.countNonZero(m) > .45 * m.size:
                 outside = crop[Y1:Y2, X1:X2][ring != 0]
                 if len(outside) < 32 or np.mean(np.ptp(outside, axis=1) > 48) > .08:
@@ -997,13 +995,10 @@ class _MangaTranslatorBody_85:
 
     @staticmethod
     def _cc_bubble_paper(crop, gray, core, bx):
-        """Cover the glow as well as the strokes when surrounded by plain paper."""
         x, y, w, h = cv2.boundingRect(core)
         l, t, r, b = bx
         if w < 38 or h < 14 or min(x-l, y-t, r-x-w, b-y-h) < 9:
             return None
-        # Sample beyond any shadow, not between letters. Reject rims crossing
-        # the ring and text boxes touching illustrations or other balloons.
         inside = gray[y:y+h:3, x:x+w:3]
         dark = np.mean(inside < 85) > .55
         pad = 17 if dark else 9
@@ -1028,7 +1023,6 @@ class _MangaTranslatorBody_85:
 
     @staticmethod
     def _cc_outlined_words(gray, core, bx):
-        """Recover white-bordered words clipped by a slanted OCR polygon."""
         l, t, r, b = bx
         light = cv2.inRange(gray, 210, 255)
         n, ids, stats, _ = cv2.connectedComponentsWithStats(light)
@@ -1039,8 +1033,6 @@ class _MangaTranslatorBody_85:
         keep[0] = False
         if hits[keep].sum() < .12 * cv2.countNonZero(core):
             return None
-        # The bright outline encloses dark strokes. Filling only its external
-        # contours avoids masking the art between words.
         contours, _ = cv2.findContours(keep[ids].astype(np.uint8),
                                        cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         mask = cv2.drawContours(np.zeros_like(core), contours, -1, 255, -1)
@@ -1051,11 +1043,8 @@ class _MangaTranslatorBody_85:
 
     @staticmethod
     def _cc_translucent_paper(crop, gray, core, bx):
-        """Estimate bright translucent paper from the margins of each text row."""
         l, t, r, b = bx
         x, y, w, h = cv2.boundingRect(core)
-        # The detector box can end right at the ink. Sample the untouched
-        # context outside that box, but write only inside the job bounds.
         if w < 65 or h < 22 or gray.size > 3000000:
             return None
         view = gray[y:y+h:3, x:x+w:3]
@@ -1070,8 +1059,6 @@ class _MangaTranslatorBody_85:
         if not len(border):
             return None
         if border.min() < 145:
-            # Spiked balloons can reach the corners of a rectangular OCR
-            # polygon. Grow only fully enclosed glyphs, away from the rim.
             n, labels, stats, _ = cv2.connectedComponentsWithStats(cv2.inRange(gray, 0, 155))
             hits = np.bincount(labels[core != 0], minlength=n)
             take = hits >= .89 * stats[:, cv2.CC_STAT_AREA]
@@ -1081,8 +1068,6 @@ class _MangaTranslatorBody_85:
             ink = take[labels].astype(np.uint8)
             gap = cv2.distanceTransform(1-ink, cv2.DIST_L2, 5)
             mask = cv2.inRange(gap, 0, 15)
-            # Close islands between adjacent glyphs so their shadows cannot
-            # survive in the counters or the spaces between words.
             mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((21,21), np.uint8))
             mask[:t] = mask[b:] = 0
             mask[:, :l] = mask[:, r:] = 0
@@ -1090,7 +1075,6 @@ class _MangaTranslatorBody_85:
             border = crop[ring != 0]
             if not len(border) or border.min() < 145:
                 return None
-        # Reject artwork, colored lettering and any border crossing the mask.
         if np.percentile(np.ptp(border[::3], axis=1), 98) > 40:
             return None
         bright = crop[y:y+h:3, x:x+w:3][view > 120]
@@ -1110,7 +1094,6 @@ class _MangaTranslatorBody_85:
         z = np.median(right, axis=1).astype(np.float32)
         if np.max(np.abs(a-z)) > 52 or np.ptp(np.vstack((a,z)), axis=0).max() > 84:
             return None
-        # Don't mask a line of art that continues out of the text.
         n, ids, stats, _ = cv2.connectedComponentsWithStats(cv2.inRange(gray, 0, 145))
         hits = np.bincount(ids[mask != 0], minlength=n)
         area = stats[:, cv2.CC_STAT_AREA]
@@ -1118,9 +1101,6 @@ class _MangaTranslatorBody_85:
             return None
         if np.count_nonzero(hits[1:] >= 8) < 3:
             return None
-        # Keep hard horizontal separators continuous. On smooth paper,
-        # propagate all four margins at low resolution so changes in line
-        # width cannot create stripes in the reconstructed gradient.
         field = None
         if max(np.abs(np.diff(side, axis=0)).max() for side in (a, z)) < 14:
             field = MangaTranslator._cc_paper_field(crop, mask, ring)
@@ -1128,13 +1108,11 @@ class _MangaTranslatorBody_85:
 
     @staticmethod
     def _cc_paper_field(crop, mask, ring):
-        """Diffuse only measured paper colours, never the glyphs or nearby art."""
         h, w = mask.shape
         shape = (max(8, w//8), max(8, h//8))
         known = (ring != 0).astype(np.float32)
         weight = cv2.resize(known, shape, interpolation=cv2.INTER_AREA)
         samples = cv2.resize(crop * known[..., None], shape, interpolation=cv2.INTER_AREA)
-        # Push the observed colors into the hole, then relax the boundaries.
         levels = []
         while min(weight.shape) > 3:
             levels.append((samples, weight))
@@ -1153,7 +1131,6 @@ class _MangaTranslatorBody_85:
 
     @staticmethod
     def _cc_vertical_halo(crop, gray, core, bx):
-        """Detect white keylines around dark colored type on pale tinted art."""
         x, y, w, h = cv2.boundingRect(core)
         if h < 1.15*w or min(w,h) < 30:
             return None
@@ -1189,7 +1166,6 @@ class _MangaTranslatorBody_85:
 
     @staticmethod
     def _cc_plain_ink(crop, gray, core, coarse=False):
-        """Return a stroke mask and fill color only on a nearly solid background."""
         values = gray[core != 0]
         if values.size < 32:
             return None
@@ -1200,8 +1176,6 @@ class _MangaTranslatorBody_85:
         samples = crop[cv2.bitwise_and(flat, core) != 0]
         required = .50 if coarse and level >= 245 else .60
         if len(samples) < required * values.size:
-            # Compression and antialiasing can tint most pixels inside a
-            # tight line polygon. Confirm solid white *outside* that line.
             if level < 231 or np.mean(values >= 230) < .55:
                 return None
             ring = (cv2.dilate(core, np.ones((21, 21), np.uint8)) != 0) & (core == 0)
@@ -1223,8 +1197,6 @@ class _MangaTranslatorBody_85:
         area = stats[:, cv2.CC_STAT_AREA]
 
         strokes = (overlap >= 0.65 * area) & (area >= 2)
-        # When OCR spans the entire balloon, its closed rim can also
-        # overlap most of the text rectangle. Keep enclosing contours.
         if coarse:
             cx, cy, cw, ch = cv2.boundingRect(core)
             x, y, w, h = stats[:, :4].T
@@ -1236,8 +1208,6 @@ class _MangaTranslatorBody_85:
         if int(overlap[strokes].sum()) < max(10, values.size * 0.012):
             return None
         mask = strokes[labels].astype(np.uint8) * 255
-        # JPEG ringing extends beyond the dark stroke. On verified pure
-        # paper include faint pixels up to one compression block farther out.
         kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
         mask = cv2.dilate(mask, kernel)
         if color.min() >= 253 or color.max() <= 2:
@@ -1253,7 +1223,6 @@ class _MangaTranslatorBody_85:
 
     @staticmethod
     def _cc_light_letter_mask(gray, core, bx):
-        """Find white lettering on a mid-tone panel, including curved baselines."""
         x, y, r, b = bx
         view = gray[y:b, x:r]
         h, w = view.shape
@@ -1287,15 +1256,12 @@ class _MangaTranslatorBody_85:
 
     @staticmethod
     def _cc_shaded_letters(crop, gray, core, polys):
-        """Keep pale ends, outlines and glow of shaded lettering in the LaMa mask."""
         x, y, w, h = cv2.boundingRect(core)
         roi = np.s_[y:y+h, x:x+w]
         inside = core[roi] != 0
         values = gray[roi][inside]
         if values.size < 64 or np.mean(values >= 190) < .42:
             return None
-        # A dark-only connected component can be just half a letter, or
-        # entirely miss a line. Test chroma inside the OCR polygons only.
         bright = values >= 120
         chroma = np.ptp(crop[roi][inside][bright], axis=1)
         if np.count_nonzero(chroma > 20) < .075 * values.size:
@@ -1304,8 +1270,6 @@ class _MangaTranslatorBody_85:
         pad = int(np.clip(np.median(heights) * .19, 5, 18))
         kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2*pad+1, 2*pad+1))
         mask = cv2.dilate(core, kernel)
-        # Keep unrelated dark contours (the rim in particular) out of
-        # the extra padding, including corners that overlap an OCR box.
         n, ids, stats, _ = cv2.connectedComponentsWithStats(cv2.inRange(gray, 0, 155))
         hits = np.bincount(ids[roi][inside], minlength=n)
         area = stats[:, cv2.CC_STAT_AREA]
@@ -1335,7 +1299,6 @@ class _MangaTranslatorBody_85:
 
     @staticmethod
     def _cc_gradient_ink(crop, gray, core, bx, polys):
-        """Find outlined lettering on smooth light paper, without touching the rim."""
         x, y, w, h = cv2.boundingRect(core)
         if w < 40 or h < 18 or gray.size > 3000000:
             return None
@@ -1394,14 +1357,10 @@ class _MangaTranslatorBody_85:
         diff = np.abs(np.clip(features(tx, ty) @ coeff, 0, 255) - crop[ty, tx])
         if np.mean(diff.max(axis=1) < 8) < .88:
             return None
-        # Isolated 1–2 px dots on brush lettering are not rim segments.
-        # Let the existing stroke radius cover them only inside the OCR core.
         protected = ~take & ~((area <= 2) & (counts == area))
         protected[0] = False
         guard = cv2.dilate(protected[labels].astype(np.uint8),
                            np.ones((5, 5), np.uint8))
-        # On white JPEGs the fitted surface can dip a few levels near
-        # letters. Check the actual paper and the fitted values together.
         white = (np.mean(colors.min(axis=1) >= 250) >= .90
                  and np.median(colors.min(axis=1)) >= 254
                  and np.min(features(tx, ty) @ coeff) >= 249)
@@ -1416,8 +1375,6 @@ class _MangaTranslatorBody_85:
 
 
         if white:
-            # Solid backgrounds have no texture to feather back into the
-            # repaired area. Keep the rim guard, including the balloon tail.
             paper = np.broadcast_to(np.median(colors[valid], axis=0).astype(np.float32),
                                     crop.shape)
             return mask, paper, np.ones_like(gap)
@@ -1439,7 +1396,6 @@ class _MangaTranslatorBody_85:
 
     @staticmethod
     def _cc_paper_tone(crop, core):
-        """Estimate light paper only if it is consistent across the OCR area."""
         y, x = np.nonzero(core)
         step = max(1, len(y) // 4096)
         pixels = crop[y[::step], x[::step]]
@@ -1447,14 +1403,11 @@ class _MangaTranslatorBody_85:
         if len(light) < max(64, .45 * len(pixels)):
             return None
         tone = np.median(light, axis=0)
-        # On translucent or illustrated backgrounds preserve the model's
-        # shading. White highlights alone are not evidence of solid paper.
         if tone.max() >= 240 and np.mean(np.ptp(pixels, axis=1) > 20) > .12:
             return None
         close = np.max(np.abs(light - tone), axis=1) <= 14
         if close.sum() < .44 * len(pixels) or close.mean() < .68:
             return None
-        # Reject gradients as well as dark artwork buried in a light image.
         if np.mean(pixels.max(axis=1) < 90) < .03:
             return None
         for axis in (x, y):
@@ -1483,8 +1436,6 @@ class _MangaTranslatorBody_85:
 
             distance = cv2.distanceTransform(erase, cv2.DIST_L2, 3)
             edge = (erase != 0) & (distance < 4.0)
-            # Feather only the outer paper. Mixing original high-contrast
-            # pixels back into the repair can restore the glyph outline.
             edge &= m_tight == 0
             edge &= cv2.cvtColor(cv2.absdiff(original, cleaned), cv2.COLOR_BGR2GRAY) < 24
             weight = distance[edge, None] * 0.25
@@ -1523,14 +1474,10 @@ class _MangaTranslatorBody_85:
                         and _gate_default_off("MANGA_LAMA_ALL"))
             outlined = self._cc_outlined_caption(gray, m_tight, bx)
             bubble = job.get("det_class") in ("bubble", "text_bubble")
-            # A single polygon that covers virtually the entire detected
-            # balloon can include its rim and the colored art beyond it.
             coarse = False
             if bubble and len(polys) == 1:
                 bw = job.get("rx2", rx2) - job.get("rx1", rx1)
                 bh = job.get("ry2", ry2) - job.get("ry1", ry1)
-                # Long horizontal lines and vertical columns often fill
-                # their detector box even when the rim is far away.
                 coarse = (.5 * bh <= bw <= 2 * bh
                           and cv2.contourArea(polys[0]) >= .75 * bw * bh)
             if job.get("has_ocr") and job.get("cjk"):
@@ -1548,7 +1495,6 @@ class _MangaTranslatorBody_85:
                     if solid is not None:
                         erase, color = solid
                         if all_lama:
-                            # Validate the predicted patch against the known paper.
                             pred = self._cc_lama_call(crop, erase)
                             if pred is not None:
                                 sel = erase != 0
@@ -1570,11 +1516,8 @@ class _MangaTranslatorBody_85:
                                 base = a[k] + weight * (z[k]-a[k])
                             else:
                                 base = field[iy, ix]
-                            # Preserve faint texture without restoring the halo.
                             dest[iy, ix] = np.rint(base + np.clip(dest[iy, ix]-base, -4, 4)*.35)
                             return method
-                # Upright white titles may contain dark counters and colored
-                # glow. They still need the full shadow mask below.
                 if (job.get("tilted") and len(polys) == 1 and job.get("bg_med", 255) < 115
                         and np.mean(gray[m_tight != 0] > 215) > .14):
                     words = self._cc_outlined_words(gray, m_tight, bx)
@@ -1624,8 +1567,6 @@ class _MangaTranslatorBody_85:
                     a = alpha[sel, None]
                     out[y1:y2, x1:x2][sel] = np.rint(color * a + crop[sel] * (1-a))
                     return "lama" if pred is not None else "bgfill"
-            # Vertical OCR can report each column inside a balloon as
-            # free text. Use the same stroke protection on solid paper.
             vertical = (job.get("det_class") == "text_free" and job.get("has_ocr")
                         and all(np.ptp(p[:, 1]) > 1.6 * np.ptp(p[:, 0]) for p in polys))
             if not outlined and (bubble or vertical):
@@ -1638,8 +1579,6 @@ class _MangaTranslatorBody_85:
                         if all_lama:
                             prediction = self._cc_lama_call(crop, strokes)
                             if prediction is not None:
-                                # On verified solid paper, tiny LaMa color
-                                # errors otherwise reproduce a shadow of the mask.
                                 patch = prediction[top:bottom, left:right][inside]
                                 delta = patch.astype(np.float32) - color
                                 corrected = color + delta / (1 + (delta / 3)**2)

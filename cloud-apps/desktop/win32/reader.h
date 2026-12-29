@@ -3,8 +3,8 @@
 #include "extract.h"
 #pragma comment(lib,"gdi32.lib")
 
-// A separate WebView2 controller keeps third-party pages out of the
-// controller's document, even on sites that disallow embedding in frames.
+
+
 namespace Reader {
 static HWND window, address;
 static ComPtr<ICoreWebView2Controller> controller;
@@ -56,14 +56,14 @@ static void navigate(const std::wstring& url){
     if(page && FAILED(page->Navigate(url.c_str())))
         SetWindowTextW(window,L"Manga Cloud - Cannot open this address. Check the URL and retry.");
 }
-// Capture only this document. Keep recording lazy images even when the reader
-// removes off-screen elements. Re-scan the DOM at extraction for reading order.
+
+
 static const wchar_t *startCapture=LR"MTJS((()=>{
     if(window.__mtCapture)return;
     const seen=new Set(), urls=window.__MT_NET_URLS=[];
     const save=img=>{
         const src=img.currentSrc||img.src;
-        if(img.naturalWidth>=260 && img.naturalHeight>=180 && /^https:\/\//i.test(src)
+        if(img.naturalWidth>=260 && img.naturalHeight>=180 && /^https:\/\
             && !seen.has(src) && seen.size<1000){
             seen.add(src);urls.push(src)
         }
@@ -78,8 +78,8 @@ static void toggleCapture(bool enabled){
     if(enabled)page->ExecuteScript(startCapture,nullptr);
 }
 static void showImages(){
-    // The chooser only receives URLs a remote server can use. Never splice
-    // untrusted page strings into the JavaScript source.
+    
+    
     std::wstring chooser=MT_FOLDER_OVERLAY_JS;
     const std::wstring marker=L"__MT_URLS__";
     chooser.replace(chooser.find(marker),marker.size(),L"links");
@@ -262,7 +262,7 @@ static void open(HWND owner,const std::wstring& url) {
                     }
                     return S_OK;
                 }).Get(),&t);
-            // Navigation must not depend on registering the optional chapter picker.
+            
             navigate(next);
             return S_OK;
         }).Get());

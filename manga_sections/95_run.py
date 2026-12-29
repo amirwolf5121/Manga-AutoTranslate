@@ -155,13 +155,12 @@ class _MangaTranslatorBody_95:
     @staticmethod
     def _strip_target_height():
         default = 4000 if _on_android() else 8000
-        # Desktop users can trade throughput for a shorter time to first page.
         return 4000 if os.getenv("MANGA_STRIP_HEIGHT") == "4000" else default
 
     def _ocr_cache_tag(self):
         mobile = getattr(self.ocr, "_mobile", None)
-        engine_tag = ("mlkit1-" + mobile.mlkit_script if getattr(mobile, "mlkit", None)
-                      is not None else "ocr8")
+        engine_tag = ("mlkit2-" + mobile.mlkit_script if getattr(mobile, "mlkit", None)
+                      is not None else "ocr9")
         return (engine_tag + ":%s:%s:%s:%s:%s:%s") % (
             getattr(getattr(self.ocr, "engine", None), "variant", "default"),
             self.repair_page_seams,
@@ -327,14 +326,11 @@ class _MangaTranslatorBody_95:
             pass
 
     def _strip_cut(self, band, target):
-        """Pick a row in a bounded window. Return whether a gutter separates both sides."""
         h, w = band.shape[:2]
         guard = max(10, min(w // 40, h // 10))
         gray = cv2.cvtColor(band, cv2.COLOR_BGR2GRAY)
         lo = cv2.reduce(gray, 1, cv2.REDUCE_MIN).ravel()
         hi = cv2.reduce(gray, 1, cv2.REDUCE_MAX).ravel()
-        # A gap between text lines is not a gutter. Require a clear, full-width
-        # band with margin on both sides, including the outline of a balloon.
         radius = min(max(guard * 2, w // 20), h // 6)
         k = np.ones((2 * radius + 1, 1), np.uint8)
         flat = (cv2.dilate(hi[:, None], k).ravel()
@@ -345,8 +341,6 @@ class _MangaTranslatorBody_95:
             y = int(candidates[np.argmin(abs(candidates - target))])
             return y, True
 
-        # No clean gutter in this window. Keep all overlapping speech and
-        # narration boxes together, including nested text and balloon boxes.
         allowed = np.ones(h, dtype=bool)
         allowed[:guard] = allowed[-guard:] = False
         boxes = self._plain_boundary(band, target)
@@ -364,7 +358,6 @@ class _MangaTranslatorBody_95:
                 continue
             allowed[max(0, top-guard):bottom+guard+1] = False
 
-        # Also avoid unlabelled lettering and borders on textured backgrounds.
         small = cv2.resize(gray, (min(384, w), h), interpolation=cv2.INTER_AREA)
         grad = cv2.morphologyEx(small, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8))
         ink = np.minimum(grad, 96).mean(axis=1).astype(np.float32)
@@ -376,7 +369,6 @@ class _MangaTranslatorBody_95:
         return int(cost.argmin()), False
 
     def _chapter_strips(self, images, target):
-        """Stream a single chapter. Each input row belongs to exactly one strip."""
         rows, size, width = [], 0, None
         repair = self.repair_page_seams
         for image in images:
@@ -404,17 +396,12 @@ class _MangaTranslatorBody_95:
                     y, safe = self._strip_cut(block[target-extra:], extra)
                     origin = target - extra
                     if y is None:
-                        # Large bubble or overlapping boxes fill the window.
-                        # Search higher up without buffering another page.
                         origin -= extra
                         y, safe = self._strip_cut(block[origin:], target-origin)
                     if y is not None:
                         cut = origin + y
-                    # If both windows are entirely occupied, the ownership
-                    # pass will read across the uncertain seam.
                 yield block[:cut], safe
                 size -= cut
-                # A view would retain the whole preceding page on mobile.
                 rows = [block[cut:].copy()] if size else []
                 del block
         if size:
@@ -429,7 +416,6 @@ class _MangaTranslatorBody_95:
 
     def _run_impl(self, input_path: str, output_path: str,
                   resume: bool = True, clean_old: bool = True) -> None:
-        # A translator may be reused across several chapter jobs.
         self._previous_dialogue = ""
         _series = None
         if (getattr(self, "story_brief_enabled", False) and
@@ -440,7 +426,7 @@ class _MangaTranslatorBody_95:
                 self._previous_dialogue = _memory.previous_dialogue(_series)
                 if self._previous_dialogue:
                     print("[*] حافظهٔ داستان از فصل قبلی بارگذاری شد.")
-            except (ValueError, OSError):
+            except (AttributeError, ValueError, OSError):
                 _series = None
         self._chapter_style_samples = []
         self._brief_corpus = []
@@ -453,7 +439,6 @@ class _MangaTranslatorBody_95:
             self._cleanup_previous_artifacts(output_path, keep_outputs=False)
 
         cache_dir = MangaTranslator._cache_dir_for(output_path)
-        # Web and Android already use language-specific filenames. Isolate CLI resumes too.
         suffix = _langs.suffix(getattr(self, "target_lang", "fa"))
         if suffix and not cache_dir.endswith(suffix + ".cache"):
             cache_dir = cache_dir[:-6] + suffix + ".cache"
@@ -1106,7 +1091,6 @@ class _MangaTranslatorBody_95:
                                 _vmap[f] for f in _pl["files"]
                                 if f in _vmap]
 
-        # Only uncertain boundaries within one chapter need a second check.
         _uncertain = set()
         try:
             _strip_h = self._strip_target_height()
@@ -1114,8 +1098,6 @@ class _MangaTranslatorBody_95:
             os.makedirs(_strip_dir, exist_ok=True)
             def _make_strips(files, tag):
                 out = []
-                # Widths within 100px count as one (800 ~ 900): cluster
-                # them to the most common width so strips are uniform.
                 _widths = []
                 for _f in files:
                     try:
@@ -1249,7 +1231,6 @@ class _MangaTranslatorBody_95:
                 return ""
 
         _fp_new = _files_fingerprint(image_files)
-        # Cache the geometry with the ordered input, never a finished translation.
         _geometry = os.path.join(cache_dir, "boundaries.json")
         _edges = None
         if resume and _fp_new and os.path.isfile(_geometry):
@@ -1507,8 +1488,6 @@ class _MangaTranslatorBody_95:
             except Exception:
                 pass
 
-        # Either page may finish first. Keep the unmodified lower-page render
-        # and the continuation independently, including during retries.
         _edge_lock = threading.Lock()
         _edge_dir = os.path.join(cache_dir, "edges_" + os.path.basename(out_dir))
         _edge_bases = {}
@@ -1518,7 +1497,6 @@ class _MangaTranslatorBody_95:
             return os.path.join(_edge_dir, f"{i:04d}-{kind}.png")
 
         def _store_edge(i, kind, pixels):
-            # Internal pixels must not go through output scaling or lossy encoding.
             ok, data = cv2.imencode(".png", pixels, [cv2.IMWRITE_PNG_COMPRESSION, 1])
             if not ok:
                 raise IOError("ذخیرهٔ لبهٔ تصویر انجام نشد")
@@ -1634,8 +1612,6 @@ class _MangaTranslatorBody_95:
         if skipped:
             print(f"[*] {skipped} صفحه از کش (resume).")
 
-        # Short jobs often finish with flat fills before native model startup.
-        # These use lazy loading only if a region actually needs LaMa.
         try:
             if len(pending) >= 1 and not getattr(self, "clean_only", False):
                 self.preload_lama_async()
@@ -2137,8 +2113,6 @@ class _MangaTranslatorBody_95:
                 if entry is None:
                     continue
                 out_file, image, precleaned, regions, dbg = entry
-                # Check cheap metadata before reading spilled page images from storage.
-                # Only expose complete dialogue while the rest of the stream is arriving.
                 if (page_i in _prev_counts or not regions or precleaned is None
                         or not _clean_ready(page_i) or pending_by_page.get(page_i, 0) <= 0):
                     continue
@@ -3075,7 +3049,6 @@ class _MangaTranslatorBody_95:
                 except Exception:
                     pass
 
-        # Completed pages from a resumed run can precede earlier pending ones.
         processed_files.sort(key=MangaTranslator._natural_sort_key)
         if _ch_plan:
             if os.environ.get("MANGA_DEBUG_CHSTORE"):
@@ -3229,7 +3202,7 @@ class _MangaTranslatorBody_95:
                 and all(_page_status.get(i) == "done" for i in range(len(image_files)))):
             try:
                 _memory.remember_dialogue(_series, (extracted_map[i][3] for i in sorted(extracted_map)))
-            except OSError as exc:
+            except (AttributeError, OSError) as exc:
                 print("[!] Story memory:", type(exc).__name__)
         if _reader_live:
             _review.export_plan(_reader_live, output_path, processed_files, out_dir,
@@ -3330,6 +3303,8 @@ class _MangaTranslatorBody_95:
             pass
 
         text_rgb, stroke_rgb = self._pick_text_and_stroke(image, original_image, region)
+        if getattr(region, "panel_light", False):
+            text_rgb, stroke_rgb = (250, 253, 255), (12, 32, 62)
         if getattr(self, "target_lang", "fa") != "fa":
             preferred = (getattr(self, "font_by_style", {}) or {}).get(style)
             region._review_size = _langs.draw_text(

@@ -27,11 +27,6 @@
 </div>
 <button type="button" id="fab" aria-label="منو" style="display:none">منو</button>
 <script>
-/* Neko2D v18 — خوراکی، پروانه، برف و گلبرگ، سطح علاقه، پیژامهٔ شب — هم‌خوانِ Live2D-سبک با همان طراحیِ مرجع (شیتِ «LIVE2D MODEL DESIGN»).
-   روش: خودِ تصویرِ کاراکتر روی یک مشِ ۲۸×۵۶ (WebGL) سوار شده و با «دفورمرها» مثلِ Live2D تغییرشکل می‌دهد:
-   چرخشِ سه‌بعدیِ سر (پارالاکس)، پلک‌زدنِ واقعی، دهانِ متحرک، نفس، تابِ مو/دُم/گوش با فیزیکِ فنری.
-   استفاده:  Neko2D.init({ scroller: el|null, page: function(){ return [cur, total]; }, ut: UT })
-   ES5 خالص. */
 (function () {
   'use strict';
   if (window.Neko2D) return;
@@ -170,16 +165,15 @@
     var reduced = false;
     try { reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
 
-    /* ---------- DOM ---------- */
-    var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+        var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     var root = document.createElement('div'); root.id = 'nk2d';
     root.setAttribute('title', 'هم‌خوان — سر را نوازش کن، لپ/شکم/دُم/گوش فرق دارن! بکش و پرت کن، نگه‌داشتن = منو');
     var cv = document.createElement('canvas');
     var fxc = document.createElement('canvas'); fxc.className = 'nk-fx';
     var sayEl = document.createElement('div'); sayEl.className = 'nk-say';
     var pill = document.createElement('div'); pill.className = 'nk-pill';
-    // The reader already shows the page number. Do not overlay a second
-    // counter on top of the reader's bottom progress indicator.
+    
+    
     if (document.querySelector('#progLab,#plab')) pill.style.display = 'none';
     root.appendChild(sayEl); root.appendChild(cv); root.appendChild(fxc); root.appendChild(pill);
     document.body.appendChild(root);
@@ -211,8 +205,7 @@
     function rect() { return root.getBoundingClientRect(); }
     function savePos() { var r = rect(); LSset('nk2dPos', { fx: (r.left + r.width / 2) / window.innerWidth, fy: (r.top + r.height / 2) / window.innerHeight }); }
 
-    /* ---------- پارامترها (مثلِ پارامترهای Live2D) ---------- */
-    var P = { ax: 0, ay: 0, az: 0, bx: 0, hop: 0, lean: 0, sq: 0, lidL: 0, lidR: 0, mOpen: 0, blush: 0, earT: 0, tailWag: 1, legs: 0, shake: 0, shL: 0, elL: 0, shR: 0, elR: 0, lgL: 0, lgR: 0, liftL: 0, liftR: 0, shift: 0, footL: 0, footR: 0, tailAmp: 1 };
+        var P = { ax: 0, ay: 0, az: 0, bx: 0, hop: 0, lean: 0, sq: 0, lidL: 0, lidR: 0, mOpen: 0, blush: 0, earT: 0, tailWag: 1, legs: 0, shake: 0, shL: 0, elL: 0, shR: 0, elR: 0, lgL: 0, lgR: 0, liftL: 0, liftR: 0, shift: 0, footL: 0, footR: 0, tailAmp: 1 };
     var flip = 1, facing = 1, turnA = 0, showBack = false, reactT0 = 0, walkDir = -1;
     var T = {}; for (var k0 in P) T[k0] = P[k0];
     var hapL = 0, hapR = 0, mouthMode = 0, spiral = false, blinkLid = 0;
@@ -222,14 +215,13 @@
     var spHairL = new Spring(0.032, 0.925), spHairR = new Spring(0.032, 0.925), spTail = new Spring(0.05, 0.91), spEarL = new Spring(0.22, 0.72), spEarR = new Spring(0.22, 0.72), spHem = new Spring(0.06, 0.89);
     var spBang = new Spring(0.10, 0.84), spLockL = new Spring(0.06, 0.90), spLockR = new Spring(0.06, 0.90), spChest = new Spring(0.14, 0.80);
     var spinFlare = 0; turnA = 0;
-    function shoveAll(dx, dy) { // dx/dy به پیکسلِ تصویر
+    function shoveAll(dx, dy) { 
       spHairL.v += dx * 0.16; spHairR.v += dx * 0.16; spTail.v += dx * 0.004 + dy * 0.002; spHem.v += dx * 0.09;
       spEarL.v += dy * 0.008; spEarR.v += dy * 0.008;
       spBang.v += dx * 0.07; spLockL.v += dx * 0.16 + dy * 0.03; spLockR.v += dx * 0.16 + dy * 0.03; spChest.v += dy * 0.05;
     }
 
-    /* ---------- مش و وزنها ---------- */
-    var COLS = 36, ROWS = 72, NV = (COLS + 1) * (ROWS + 1);
+        var COLS = 36, ROWS = 72, NV = (COLS + 1) * (ROWS + 1);
     var V0 = new Float32Array(NV * 2), UV = new Float32Array(NV * 2), POS = new Float32Array(NV * 2);
     var W = { head: new Float32Array(NV), depth: new Float32Array(NV), back: new Float32Array(NV), earL: new Float32Array(NV), earR: new Float32Array(NV),
       hairL: new Float32Array(NV), hairR: new Float32Array(NV), tail: new Float32Array(NV), tailB: new Float32Array(NV), body: new Float32Array(NV),
@@ -284,12 +276,12 @@
     }
     var ARM_L = mkGrid(0, 290, 172, 652, 16, 42), ARM_R = mkGrid(298, 290, 470, 652, 16, 42);
     var BODY = { n: NV, v0: V0, uv: UV, idx: IDX, pos: POS };
-    // تابعِ تغییرشکل (پیکسلِ تصویر → فضای مدل)
+    
     function rotAbout(x, y, px, py, a) { var c = Math.cos(a), s = Math.sin(a); var X = x - px, Y = y - py; return [px + X * c - Y * s, py + X * s + Y * c]; }
     function deform(x, y, i) {
       var w, p;
       var eL = spEarL.x, eR = spEarR.x;
-      if (i < 0) { // نقطهٔ دلخواه (برای افکتها) — وزنها تقریبی
+      if (i < 0) { 
         w = { legLow: 0, bang: 0, lockL: 0, lockR: 0, chest: 0, torso: 0, backHair: 0, head: y < 250 ? 1 : 0, depth: 0.8, back: 0, earL: 0, earR: 0, hairL: 0, hairR: 0, tail: 0, tailB: 0, body: 1, breath: clamp((645 - y) / 420, 0, 1), legL: 0, legR: 0, legLow: 0, hem: 0 };
       } else w = null;
       function g(k) { return w ? w[k] : W[k][i]; }
@@ -301,12 +293,12 @@
         var dp = g('depth'), bk = g('back');
         x += wh * P.ax * (11 * dp - 5 * bk);
         y += wh * P.ay * (8 * dp - 3 * bk);
-        if (dp > 0) x += wh * P.ax * 2.5 * dp * ((x - 236) / 62) * -1; // فشردگیِ سمتِ دور
+        if (dp > 0) x += wh * P.ax * 2.5 * dp * ((x - 236) / 62) * -1; 
         p = rotAbout(x, y, NECK[0], NECK[1], P.az * wh); x = p[0]; y = p[1];
       }
       var t = tm;
       var hl = g('hairL'), hr = g('hairR');
-      var tip = sstep(230, 640, y); // هرچه پایین‌تر، تابِ مو بیشتر (موجِ رونده از ریشه تا نوک)
+      var tip = sstep(230, 640, y); 
       if (hl > 0) { x += hl * (spHairL.x * (0.3 + 0.7 * tip) - spinFlare * 13 * tip + Math.sin(t * 2.0 - y * 0.016) * (2.5 + 6.5 * tip) + Math.sin(t * 3.1 - y * 0.027 + 1.3) * (1 + 2.6 * tip)); y += hl * Math.cos(t * 1.7 - y * 0.014) * 2.4 * tip; }
       if (hr > 0) { x += hr * (spHairR.x * (0.3 + 0.7 * tip) + spinFlare * 13 * tip + Math.sin(t * 1.9 - y * 0.016 + 1.9) * (2.5 + 6.5 * tip) + Math.sin(t * 3.0 - y * 0.027 + 3.4) * (1 + 2.6 * tip)); y += hr * Math.cos(t * 1.6 - y * 0.014 + 2.1) * 2.4 * tip; }
       var wbg = g('bang'); if (wbg > 0) x += wbg * (spBang.x + Math.sin(t * 2.3 + x * 0.045) * 1.8);
@@ -335,24 +327,24 @@
         p = rotAbout(x, y, HIP[0], HIP[1], P.bx * wb); x = p[0]; y = p[1];
         if (P.shake) x += Math.sin(tm * 60) * P.shake * wb;
       }
-      // کلِ بدن: پرش، خم، فشردگی، برگشتن به جهتِ حرکت و چرخشِ دورِ محورِ عمودی (با نمای پشت)
+      
       var fy = IMG_H, tc = Math.cos(turnA), ts = Math.sin(turnA);
-      var depth = 20 * Math.exp(-Math.pow((y - 185) / 95, 2)) + 13 * Math.exp(-Math.pow((y - 390) / 150, 2)); // صورت/سینه جلوترند: نیم‌رخ واقعی‌تر
+      var depth = 20 * Math.exp(-Math.pow((y - 185) / 95, 2)) + 13 * Math.exp(-Math.pow((y - 390) / 150, 2)); 
       y = fy + (y - fy) * (1 - P.sq * 0.06);
       x = IMG_W / 2 + ((x - IMG_W / 2) * tc + depth * ts) * (1 + P.sq * 0.04) * flip;
       p = rotAbout(x, y, IMG_W / 2, fy, P.lean); x = p[0] + P.shift; y = p[1] + P.hop - (1 - Math.abs(flip)) * 12;
       return [x + OX, y + OY];
     }
-    // دست‌ها: لایهٔ جدا با استخوانِ شانه و آرنج (sh مثبت = بالا/بیرون، el مثبت = خم به داخل/بالا)
+    
     var ancL = [0, 0], ancR = [0, 0];
     function armAnchors() { var q = deform(SH_L[0], SH_L[1], -1); ancL = q; q = deform(SH_R[0], SH_R[1], -1); ancR = q; }
     function armDeform(x, y, side) {
       var S = side < 0 ? SH_L : SH_R, E = side < 0 ? EL_L : EL_R, A = side < 0 ? ancL : ancR;
       var sh = side < 0 ? P.shL : P.shR, el = side < 0 ? P.elL : P.elR;
       var sw = Math.sin(tm * 1.9 + (side < 0 ? 0 : 1.4)) * 0.028;
-      var lag = (side < 0 ? spHairL.x : spHairR.x) * 0.005 + Math.sin(tm * 2.2 + (side < 0 ? 0.7 : 2.1)) * 0.03; // پس‌لرزشِ ساعد
+      var lag = (side < 0 ? spHairL.x : spHairR.x) * 0.005 + Math.sin(tm * 2.2 + (side < 0 ? 0.7 : 2.1)) * 0.03; 
       var shRot = (sh + sw) * (side < 0 ? 1 : -1), elRot = clamp(el * (side < 0 ? -1 : 1), -1.85, 1.85);
-      var wf = sstep(E[1] - 85, E[1] + 60, y), ws = sstep(S[1] - 75, S[1] + 15, y), p; // خمِ نرم، بدونِ شکستِ تیزِ آرنج/شانه
+      var wf = sstep(E[1] - 85, E[1] + 60, y), ws = sstep(S[1] - 75, S[1] + 15, y), p; 
       p = rotAbout(x, y, E[0], E[1], (elRot + lag) * wf * wf); x = p[0]; y = p[1];
       p = rotAbout(x, y, S[0], S[1], (shRot + (P.lean + P.bx) * 0.55) * ws); x = p[0]; y = p[1];
       var dx = ((x - S[0]) * Math.cos(turnA) + 10 * Math.sin(turnA)) * flip, dy = y - S[1];
@@ -361,8 +353,7 @@
     }
 
 
-    /* ---------- WebGL ---------- */
-    var gl = null, prog = null, aPl = 0, aTl = 0, U = {}, texBase = null, texPatch = null, texArms = null, texBack = null, ready = 0;
+        var gl = null, prog = null, aPl = 0, aTl = 0, U = {}, texBase = null, texPatch = null, texArms = null, texBack = null, ready = 0;
     var imgBase = new Image(), imgPatch = new Image(), imgArms = new Image(), imgBack = new Image();
     var VS = 'attribute vec2 aP;attribute vec2 aT;uniform vec2 uM;varying vec2 vT;void main(){vT=aT;gl_Position=vec4(aP.x/uM.x*2.0-1.0,1.0-aP.y/uM.y*2.0,0.0,1.0);}';
     var FS = [
@@ -442,7 +433,7 @@
       gl.viewport(0, 0, cv.width, cv.height);
       return true;
     }
-    var ctx2 = null; // جایگزینِ بی‌WebGL
+    var ctx2 = null; 
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); gl = null; ready = 0; }, false);
     cv.addEventListener('webglcontextrestored', function () { if (setupGL()) ready = 4; }, false);
 
@@ -461,7 +452,7 @@
         gl.uniform1f(U.uLidL, P.lidL); gl.uniform1f(U.uLidR, P.lidR); gl.uniform1f(U.uHapL, hapL); gl.uniform1f(U.uHapR, hapR);
         gl.uniform1f(U.uMouth, mouthMode); gl.uniform1f(U.uMO, P.mOpen); gl.uniform1f(U.uBlush, P.blush);
         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.uniform1f(U.uShade, 0.8 + 0.2 * Math.abs(Math.cos(turnA))); gl.uniform3f(U.uTint, outfit.tint[0], outfit.tint[1], outfit.tint[2]); gl.uniform3f(U.uHair, outfit.hair[0], outfit.hair[1], outfit.hair[2]); gl.uniform3f(U.uSock, outfit.sock[0], outfit.sock[1], outfit.sock[2]); gl.uniform3f(U.uEye, outfit.eye[0], outfit.eye[1], outfit.eye[2]); // نیم‌رخ کمی تیره‌تر = حسِ حجم
+        gl.uniform1f(U.uShade, 0.8 + 0.2 * Math.abs(Math.cos(turnA))); gl.uniform3f(U.uTint, outfit.tint[0], outfit.tint[1], outfit.tint[2]); gl.uniform3f(U.uHair, outfit.hair[0], outfit.hair[1], outfit.hair[2]); gl.uniform3f(U.uSock, outfit.sock[0], outfit.sock[1], outfit.sock[2]); gl.uniform3f(U.uEye, outfit.eye[0], outfit.eye[1], outfit.eye[2]); 
         gl.activeTexture(gl.TEXTURE0);
         if (showBack) { gl.uniform1f(U.uFace, 0); gl.bindTexture(gl.TEXTURE_2D, texBack); drawMesh(BODY); }
         else { gl.uniform1f(U.uFace, 1); gl.bindTexture(gl.TEXTURE_2D, texBase); drawMesh(BODY);
@@ -475,8 +466,7 @@
       }
     }
 
-    /* ---------- افکتها (لایهٔ ۲بعدیِ رو) ---------- */
-    var fx = [];
+        var fx = [];
     function headAnchor(dx, dy) { return deform(236 + dx, 150 + dy, -1); }
     function addFx(t, x, y, o) {
       o = o || {}; if (fx.length > 60) fx.shift();
@@ -489,7 +479,7 @@
     function note(c, x, y, s) { ell(c, x, y, 3.4 * s, 2.6 * s); c.fill(); c.fillRect(x + 2.4 * s, y - 13 * s, 1.5 * s, 13 * s); c.beginPath(); c.moveTo(x + 3.9 * s, y - 13 * s); c.quadraticCurveTo(x + 9 * s, y - 10 * s, x + 7 * s, y - 5 * s); c.lineWidth = 1.6 * s; c.stroke(); }
     function renderFx(dt) {
       var c = fx2, sc = fxc.width / MW;
-      // سایهٔ زمین: با پرش کوچک و کم‌رنگ می‌شود تا بدن وزن داشته باشد
+      
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, fxc.width, fxc.height); c.setTransform(sc, 0, 0, sc, 0, 0);
       var shS = clamp(1 + P.hop / 280, 0.5, 1); c.save(); c.globalAlpha = 0.20 * shS; c.fillStyle = '#101018';
       ell(c, MW / 2 + P.shift, OY + IMG_H + 9, 128 * shS * (0.35 + 0.65 * Math.abs(Math.cos(turnA))), 13 * shS); c.fill(); c.restore();
@@ -526,8 +516,7 @@
       }
     }
 
-    /* ---------- اسکرول / صفحه ---------- */
-    var scroller = opts.scroller && opts.scroller !== window ? opts.scroller : null;
+        var scroller = opts.scroller && opts.scroller !== window ? opts.scroller : null;
     function info() {
       var m, y;
       if (scroller) { m = scroller.scrollHeight - scroller.clientHeight; y = scroller.scrollTop; }
@@ -561,8 +550,7 @@
       pill.innerHTML = h;
     }
 
-    /* ---------- گفتار و صدا ---------- */
-    var sayTill = 0;
+        var sayTill = 0;
     function say(txt, ms) { if (quiet || !txt) return; sayEl.textContent = txt; sayEl.classList.add('show'); sayTill = now() + (ms || 3200); talkTill = now() + Math.min(1600, 220 + txt.length * 70); }
     function sayK(key, ms, prob) { if (prob != null && Math.random() > prob) return; say(pick(L(key)), ms); }
     var talkTill = 0, AC = null;
@@ -579,8 +567,7 @@
       } catch (e) {}
     }
 
-    /* ---------- ماشینِ حالت ---------- */
-    var state = 'idle', react = '', reactTill = 0, forced = '', forcedTill = 0, curS = 'idle';
+        var state = 'idle', react = '', reactTill = 0, forced = '', forcedTill = 0, curS = 'idle';
     var away = 0, peekTill = 0, hideTill = 0, hideSide = 1;
     var pats = [], taps = [], angerN = 0, nextIdleAct = now() + rnd(6000, 10000), nextReadAct = now() + rnd(16000, 26000), nextChat = now() + rnd(40000, 60000);
     var nextBlink = now() + 2000, blinkT = -9999, nextGlance = now() + 5000, glanceTill = 0, nextTwitch = now() + 4000;
@@ -595,7 +582,7 @@
     function setReact(r, ms, sayKey, sayMs) { if (react !== r) reactT0 = now(); react = r; reactTill = now() + ms; if (sayKey) sayK(sayKey, sayMs || Math.min(ms + 600, 4200)); }
     function wake() { state = 'idle'; lastInput = now(); setReact('surprise', 1400, 'wake'); }
 
-    function imgPt(cx, cy) { // نقطهٔ صفحه → پیکسلِ تصویر (تقریبی، بدونِ دفورم)
+    function imgPt(cx, cy) { 
       var r = rect(), qx = (cx - r.left) / r.width * MW - OX; if (flip < 0) qx = IMG_W - qx; return [qx, (cy - r.top) / r.height * MH - OY - P.hop];
     }
     function hitRegion(cx, cy) {
@@ -866,14 +853,14 @@
       kick();
     }
     function drawBook(c) {
-      // کتابِ باز از پشت: دو جلد با زاویه، صفحه‌ها رو به خودشه و دیده نمی‌شن
+      
       var bp = deform(236, 468, -1), flex = Math.sin(tm * 1.3) * 4;
       c.save(); c.translate(bp[0], bp[1]); c.scale(flip * Math.max(0.3, Math.abs(Math.cos(turnA))), 1); c.rotate(P.az * 0.5 + Math.sin(tm * 1.1) * 0.02);
-      // بلوک صفحه‌ها که از بالای جلدها پیداست
+      
       c.fillStyle = '#fff3da'; c.strokeStyle = 'rgba(120,100,80,.55)'; c.lineWidth = 3;
       c.beginPath(); c.moveTo(-112, -58 - flex); c.quadraticCurveTo(-56, -76 - flex, 0, -66); c.quadraticCurveTo(56, -76 + flex, 112, -58 + flex);
       c.lineTo(112, -44 + flex); c.quadraticCurveTo(56, -62 + flex, 0, -52); c.quadraticCurveTo(-56, -62 - flex, -112, -44 - flex); c.closePath(); c.fill(); c.stroke();
-      // جلد چپ و راست با پرسپکتیوِ باز شدن
+      
       [-1, 1].forEach(function (s) {
         var grd = c.createLinearGradient(s * 112, 0, 0, 0);
         grd.addColorStop(0, '#a83244'); grd.addColorStop(1, '#d15568');
@@ -892,17 +879,17 @@
         c.quadraticCurveTo(s * 58, 62 + s * flex, s * 12, 58);
         c.stroke();
       });
-      // عطف وسط و سایهٔ تا
+      
       c.strokeStyle = 'rgba(80,15,25,.75)'; c.lineWidth = 5;
       c.beginPath(); c.moveTo(0, -64); c.quadraticCurveTo(3, 0, 0, 70); c.stroke();
       c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 3;
       c.beginPath(); c.moveTo(7, -60); c.quadraticCurveTo(10, 0, 7, 66); c.stroke();
-      // نشان پنجه روی جلد راست
+      
       c.save(); c.translate(57, 8); c.scale(0.82, 0.92); c.fillStyle = 'rgba(255,227,180,.95)';
       c.beginPath(); c.ellipse(0, 16, 25, 19, 0, 0, 7); c.fill();
       [[-31, -11], [-11, -22], [11, -22], [31, -11]].forEach(function (q) { c.beginPath(); c.ellipse(q[0], q[1], 10, 13, q[0] * 0.012, 0, 7); c.fill(); });
       c.restore();
-      // روبان نشانه از وسط کتاب آویزان
+      
       c.fillStyle = '#ffd35a'; c.beginPath(); c.moveTo(-7, 66); c.lineTo(9, 66); c.lineTo(7, 112); c.lineTo(1, 100); c.lineTo(-5, 112); c.closePath(); c.fill();
       c.restore();
     }
@@ -935,17 +922,17 @@
     }
     function yarnChase(dt) {
       var r = rect(), cx = r.left + r.width / 2, cy = r.top + r.height * 0.72, t = now();
-      if (yarn.held) { // توپ بین پنجه‌هاشه
+      if (yarn.held) { 
         yarn.x = cx + facing * r.width * 0.16 - 23;
         yarn.y = r.top + r.height * 0.42 + Math.sin(t / 160) * 4 - 23;
         yarn.vx = yarn.vy = 0;
         if (t > yarnHoldTill) {
           yarn.held = false;
-          if (yarnCatches >= yarnMaxCatch) { // دو سه بار گرفت، دیگه بسه: کاموا را جمع می‌کند
+          if (yarnCatches >= yarnMaxCatch) { 
             yarnOn = false; yarnEl.classList.remove('on');
             say('بسه دیگه، خسته شدم! کاموا رو جمع کردم~ 🧶', 3200);
             setReact('happy', 2200); meow(1.05, 0.4);
-          } else { // دور و رندوم پرتش می‌کند تا دوباره دنبالش کند
+          } else { 
             yarnCatchCool = t + 900;
             yarn.vx = (Math.random() < 0.5 ? -1 : 1) * rnd(540, 800);
             yarn.vy = -rnd(520, 720);
@@ -954,13 +941,13 @@
         }
         return;
       }
-      // مسیر توپ را پیش‌بینی می‌کند و می‌رود سر راهش
+      
       var bx = yarn.x + 23 + yarn.vx * 0.22, by = yarn.y + 23 + yarn.vy * 0.14;
       var dx = bx - cx, dy = by - cy;
       yarnDir = dx < 0 ? -1 : 1;
       if (Math.abs(dx) > 22) facing = yarnDir;
       var dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 84 && t > yarnCatchCool && !yarn.drag) { // گرفت!
+      if (dist < 84 && t > yarnCatchCool && !yarn.drag) { 
         yarn.held = true; yarnCatches++; yarnHoldTill = t + rnd(1700, 2600);
         aff = Math.min(999, aff + 1); LSset('nk2dAff', aff); checkAffLevel();
         sayK('catch', 2000, 0.85); meow(1.35, 0.32); shoveAll(yarnDir * 8, -10);
@@ -1037,7 +1024,7 @@
       if (sayTill && t > sayTill) { sayEl.classList.remove('show'); sayTill = 0; }
       if (pillT && t - pillT > 4500) pill.classList.add('dim'); else pill.classList.remove('dim');
       if (S === 'idle' && t > nextIdleAct && (t - lastInput > 3500 || (scrollV < 0.5 && t - lastScrollT > 900))) { idleAct(pick(['sing', 'dance', 'look', 'wave', 'sway', 'nod', 'stretch', 'box', 'scratch', 'nekopaw', 'love', 'walk', 'walk', 'jump', 'spin', 'sway', 'nod', 'look', 'nekopaw', 'wave', 'dance'])); nextIdleAct = t + rnd(8000, 15000); }
-      // موقعِ خواندن هم خودش یه کاری می‌کند (بینِ اسکرولها، نه وسطِ اسکرولِ تند)
+      
       if (S === 'idle' && t > nextReadAct && t - lastScrollT > 2500 && info().pct > 0.01) { idleAct(pick(['nod', 'sway', 'look', 'sing', 'nekopaw', 'stretch', 'scratch', 'wave', 'love', 'nod', 'sway', 'dance', 'spin'])); if (Math.random() < 0.45) sayK('read', 3000); nextReadAct = t + rnd(20000, 38000); nextIdleAct = t + rnd(9000, 16000); }
       if (S === 'idle' && t > nextChat) { sayK('read', 3200); nextChat = t + rnd(45000, 70000); }
       if (S === 'sad' && !sadSaid) { sadSaid = true; sayK('sad', 4200); }
@@ -1069,7 +1056,7 @@
     }
 
 
-    // IK دو استخوانی برای دست‌ها
+    
     var PAW_L = [57, 600], PAW_R = [413, 600];
     function angN(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
     function ik(tg, side, tx, ty) {
@@ -1100,7 +1087,7 @@
       else {
         if (t > nextGlance) { glanceTill = t + rnd(1200, 2200); nextGlance = t + rnd(6000, 11000); }
         if (t < glanceTill) { gx = 0; gy = 0; }
-        else { gx = clamp((window.innerWidth / 2 - cx) / 400, -0.7, 0.7) * 0.4 + Math.sin(t / 1150) * 0.55; gy = 0.55 + Math.sin(t / 575) * 0.09; } // چشمها خطهای خواندن را دنبال می‌کنند
+        else { gx = clamp((window.innerWidth / 2 - cx) / 400, -0.7, 0.7) * 0.4 + Math.sin(t / 1150) * 0.55; gy = 0.55 + Math.sin(t / 575) * 0.09; } 
       }
       tg.ax = gx * 0.85 + Math.sin(t / 470) * 0.03; tg.ay = gy * 0.6; if (bfOn && S === 'idle') { tg.ax = Math.sin(tm * 0.9 + bfSeed) * 0.95; tg.ay = -0.25 + Math.sin(tm * 2.3 + bfSeed) * 0.3; tg.earT = 0.7; } tg.az = Math.sin(t / 1400) * 0.045 - gx * 0.05; tg.bx = Math.sin(t / 1900) * 0.022; tg.lean = Math.sin(t / 2600 + 0.8) * 0.014; tg.shift = Math.sin(t / 3400) * 7; spinFlare = 0; turnA = 0;
       switch (S) {
@@ -1152,7 +1139,7 @@
         case 'stomp': mm = 4; lid = 0.35; tg.earT = -0.85; tg.ax = 0.45; tg.lean = 0.08; tg.shake = 1.2; tg.tailAmp = 2; break;
         default: break;
       }
-      // ---- ژستِ دست و پا (IK: جای پنجه را می‌دهیم، زاویهٔ شانه/آرنج حساب می‌شود) ----
+      
       var w1 = Math.sin(t / 230), e0 = (t - reactT0) / 1000, sn;
       function L_(x, y) { ik(tg, -1, x, y); } function R_(x, y) { ik(tg, 1, x, y); }
       switch (S) {
@@ -1204,7 +1191,7 @@
       }
       if (talkTill > t && mm === 0) { mm = 2; tg.mOpen = 0.15 + Math.abs(Math.sin(t / 75)) * 0.35; }
       hapL = hl; hapR = hr; mouthMode = mm; spiral = sp;
-      // پلک
+      
       if (t > nextBlink) { blinkT = t; nextBlink = t + (Math.random() < 0.2 ? 280 : rnd(2600, 6000)); }
       var bd = t - blinkT, b = 0; if (bd < 170) b = bd < 80 ? bd / 80 : 1 - (bd - 80) / 90;
       T.lidL = lid >= 2 ? 2 : Math.max(lid, b); T.lidR = T.lidL;
@@ -1233,8 +1220,7 @@
       spChest.step(0);
     }
 
-    /* ---------- حلقهٔ اصلی ---------- */
-    var lastF = 0, raf = 0, lastHop = 0, lastAx = 0, lastLean = 0, lastShift = 0, jumpLanded = false, spinLanded = false;
+        var lastF = 0, raf = 0, lastHop = 0, lastAx = 0, lastLean = 0, lastShift = 0, jumpLanded = false, spinLanded = false;
     function frame(ts) {
       raf = 0;
       if (document.hidden || root.classList.contains('off')) return;
@@ -1266,8 +1252,7 @@
     }
     function kick() { if (!raf) { lastF = 0; raf = requestAnimationFrame(frame); } }
 
-    /* ---------- کشیدن / پرت‌کردن ---------- */
-    var pd = null, lastTap = null;
+        var pd = null, lastTap = null;
     function onDown(e) {
       if (menu.classList.contains('show')) closeMenu();
       var r = rect();
@@ -1347,8 +1332,7 @@
     function settle() { var r = rect(); placeAt(r.left, r.top); savePos(); bubbleSide(); }
     function bubbleSide() { var r = rect(); root.classList.toggle('sl', r.left + r.width / 2 < window.innerWidth / 2); root.classList.toggle('sd', r.top < 150); }
 
-    /* ---------- منو ---------- */
-    var MENU = [
+        var MENU = [
       ['👋', 'سلام', function () { idleAct('wave'); say(greet(), 2600); meow(1.1); }],
       ['💃', 'رقص', function () { idleAct('dance'); }],
       ['🎵', 'آواز', function () { idleAct('sing'); }],
@@ -1441,8 +1425,7 @@
     if (LSget('nk2dOff', false)) { root.classList.add('off'); backBtn.classList.add('show'); }
     function greet() { var h = new Date().getHours(); return pick(L(h >= 5 && h < 11 ? 'hello_m' : h < 16 ? 'hello_d' : h < 21 ? 'hello_e' : 'hello_n')); }
 
-    /* ---------- رویدادها و شروع ---------- */
-    layout();
+        layout();
     var saved = LSget('nk2dPos', null);
     if (!saved && window.innerWidth < 768) {
       var readerBar = document.querySelector('.rdr-bar,.bar');
@@ -2438,7 +2421,6 @@
 </script>
 <script>
 window.__MT_RT_ANDROID = 1;
-/* Shared region editor. Embedded in both readers by scripts/sync_reader.py. */
 window.MT_RT = (function () {
   'use strict';
   const android = !!window.__MT_RT_ANDROID;
@@ -2722,8 +2704,8 @@ window.MT_RT = (function () {
     if(!reply || !reply.ok) throw Error((reply||{}).error||'درخواست ناموفق بود');
     return reply;
   }
-  // Keep the live images (including Android's blob URLs) untouched. Only
-  // request visible originals and discard late replies from a previous view.
+  
+  
   const previews=new Map();
   function updateOriginals(){
     s.frame=0;
@@ -2865,7 +2847,7 @@ window.MT_RT = (function () {
     finishBox(d);
   },true);
   function finishBox(d,fa=''){
-    // One gesture can span multiple page files or WebView display slices.
+    
     const parts=[];
     for(const im of images()){
       const r=im.getBoundingClientRect();
@@ -2916,8 +2898,8 @@ window.MT_RT = (function () {
   }
   yes.onclick=()=>submitAll();
   sendBtn.onclick=()=>submitAll();
-  // A WebView can suppress the click immediately following a touch drag.
-  // Both actions synchronously clear the selection so a later click is harmless.
+  
+  
   for(const btn of [yes,addMore,no]){
     btn.addEventListener('pointerup',e=>{
       if(e.pointerType==='touch' && !btn.disabled && s.sel &&

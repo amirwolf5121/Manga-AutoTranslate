@@ -187,8 +187,6 @@ def interface_pack(ui):
     if data["code"] != "fa":
         t = data["strings"]
         words = dict(zip(_langs.KEYS, _langs.LABELS[data["code"]]))
-        # Native screens use the same labels as the source directory. Keep URLs,
-        # selected counts and filenames outside the translation dictionary.
         t.update({
             "فهرست آفلاین": "📁 " + t["سایت‌ها"],
             "منابع و سایت‌ها": words["sources"],
@@ -1624,13 +1622,18 @@ def _run(job):
                     dbg_out = _cand2
         except Exception:
             dbg_out = None
+        if not imgs and not dl:
+            _log(job, "[!] هیچ صفحه‌ای برای نمایش ذخیره نشد. خطای پردازش را در لاگ بررسی کنید.")
         with STATE["lock"]:
+            if not imgs and not dl:
+                job["error"] = True
             job["images"] = imgs
             job["debug_images"] = dbg
             job["out_file"] = dl
             job["debug_out_file"] = dbg_out
             job["done"] = True
-        _log(job, "[✓] تمام شد — %d صفحه، خروجی: %s" % (len(imgs), dl or "-"))
+        if imgs or dl:
+            _log(job, "[✓] تمام شد — %d صفحه، خروجی: %s" % (len(imgs), dl or "-"))
         if dbg_out:
             _log(job, "خروجی دیباگ: %s" % os.path.basename(dbg_out))
         elif bool(p.get("debug")) and dbg:

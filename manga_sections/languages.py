@@ -1,4 +1,3 @@
-"""Language settings shared by the web UI, Android and translation workers."""
 import hashlib
 import json
 import os
@@ -27,7 +26,6 @@ def normalize(value):
     return name
 
 
-# OCR accepts historical aliases which may be different ISO target codes.
 _SOURCE_ALIASES = {
     "ch": "zh", "ch_sim": "zh", "chin": "zh", "cn": "zh", "chinese": "zh",
     "jp": "ja", "japan": "ja", "kr": "ko", "hangul": "ko", "latin": "en",
@@ -41,7 +39,6 @@ _TARGET_ALIASES = {
 
 
 def direction(code, text=""):
-    """Target controls paragraph direction even when a line starts with a name."""
     key = _base_language(code)
     name = str(code or "").strip().lower().replace("_", "-")
     if "-latn" in name:
@@ -59,14 +56,12 @@ def direction(code, text=""):
 
 def _base_language(name):
     key = str(name).strip().lower().replace("_", "-")
-    # Also handle custom names such as English (US) and Chinese (Traditional).
     key = re.sub(r"\s*\([^()]*\)$", "", key)
     code = _NAMES.get(key) or _TARGET_ALIASES.get(key) or key
     return code.split("-")[0]
 
 
 def check_pair(sources, target, *, clean_only=False, ui="en"):
-    """Validate before OCR or provider setup. Never pick a replacement silently."""
     code = normalize(target)
     if clean_only:
         return code
@@ -168,7 +163,6 @@ def _has_char(path, index, ch):
     return bytes(font.getmask(ch)) != bytes(font.getmask(chr(0x10ffff)))
 
 
-# Noto Regular, SIL OFL 1.1. The checksums cover the upstream files.
 _NOTO = {
     'Avestan': ('notofonts/noto-fonts/main/hinted/ttf/NotoSansAvestan/NotoSansAvestan-Regular.ttf',
         'd21ee63985d96de80e89dd7c378dcd13b839aabafd940f56ebd1e051f4a69839'),
@@ -328,7 +322,6 @@ def _font_cache():
 
 
 def _regular(script):
-    """Fetch only a known font. No page text or credentials are sent."""
     import tempfile
     from http.client import HTTPException
     from pathlib import Path
@@ -383,7 +376,6 @@ def default_font(code):
         path = os.path.join(base, filename)
         if os.path.isfile(path):
             return path
-    # Select a usable base even on offline machines without bundled fonts.
     sample = LANGUAGES.get(code, ("", ""))[1]
     letter = next((c for c in sample if c.isalpha()), "A")
     try:
@@ -429,7 +421,6 @@ def _clusters(text):
 
 
 def draw_text(draw, box, text, code, preferred, max_font, fill, outline, main=None):
-    """Fit shaped lines to the original bubble. Preserve explicit line breaks."""
     from PIL import ImageFont
     x, y, w, h = box
     rtl = direction(code, text) == "rtl"
@@ -441,8 +432,6 @@ def draw_text(draw, box, text, code, preferred, max_font, fill, outline, main=No
                     and ord(c) not in (0xfe0e, 0xfe0f))}
         return _choose_font(preferred, code, "".join(sorted(letters, reverse=True)), main)
 
-    # Keep one shaping pass when possible. A name or number in another script
-    # should never force the entire bubble into an unsupported font.
     try:
         primary = choose(text)
         fonts = {}
@@ -596,7 +585,6 @@ def home_data(ui):
 
 
 def option_labels(code, gpu_name=""):
-    """Translate the visible choices without changing API or saved values."""
     words = dict(zip(KEYS, LABELS.get(code, LABELS["en"])))
     fa = code == "fa"
     numbers = ("8192", "16384", "32768", "65536")
@@ -610,7 +598,6 @@ def option_labels(code, gpu_name=""):
 
 
 def interface_data(ui, code, bundles=(), slots=None):
-    """Build just the selected dictionary, shared by Gradio and native WebViews."""
     from .locales import EXTRA_KEYS, extra_labels
     if code not in LABELS:
         code = "fa"
@@ -623,7 +610,6 @@ def interface_data(ui, code, bundles=(), slots=None):
         styles = {"normal": "speech", "shout": "shout", "whisper": "whisper",
                   "thought": "thought", "narrator": "narration"}
         for slot, filename, desc, *_ in bundles:
-            # Keep each style identifiable even when it has no localized name.
             name = (slots or {}).get(slot, slot)
             style = words[styles[slot]] if slot in styles else strings.get(name, slot.replace("_", " ").title())
             strings[name] = style
@@ -687,8 +673,6 @@ def interface_json(ui, code, bundles=(), slots=None):
     return json.dumps(interface_data(ui, code, bundles, slots), ensure_ascii=False, separators=(",", ":"))
 
 
-# Shared by standalone and live readers, Android WebViews, Gradio and its source
-# directory shadow root. Keep the original label to allow changing language back.
 _UI_RUNTIME = r"""
 function installLanguage(initial) {
   if(window.mtApplyLocale){if(initial)window.mtApplyLocale(initial);return}

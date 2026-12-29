@@ -1,6 +1,5 @@
 name: Manga Web (موقت)
 
-# Supports Cloud reader navigation and embedded browser commands.
 run-name: Manga Web ${{ inputs.cloud_session }}
 permissions:
   contents: read

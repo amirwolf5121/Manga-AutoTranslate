@@ -357,7 +357,6 @@ def _tensor_out_to_numpy(t):
                 return arr.reshape(shape).copy()
         except Exception:
             pass
-        # Fast bulk Java FloatBuffer -> jfloat[] -> numpy (1 JNI call instead of N!).
         try:
             if fb.hasArray():
                 ja = fb.array()
@@ -733,7 +732,6 @@ class InferenceSession:
                 outs.append(fast if fast is not None else _to_numpy(t.getValue()))
             return outs
         finally:
-            # Result owns all output tensors, including outputs we did not request.
             if result is not None:
                 try:
                     result.close()

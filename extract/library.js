@@ -1,5 +1,5 @@
-// Service worker. Only public reader preferences are shared with an approved
-// top-level translator. Key transfers are separate, explicit popup actions.
+
+
 const fields = ['mtV2Library', 'mtV2Read', 'mtV2History', 'mtPinnedSources', 'mtPinnedMeta',
   'mtV2Lang', 'mtV2Status', 'mtV2Sort', 'mtV2Order', 'mt.ui', 'mt.target', 'mt.targetDir', 'mt.promptStyle']
 const ready = chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
@@ -34,8 +34,8 @@ async function library(msg, sender) {
       return { data: state.data, rev: state.rev }
     }
   }
-  // Only the isolated content script can request this after the user
-  // confirms. Opening a translator never grants persistent write access.
+  
+  
   if (!popup && msg.op === 'offer') return { exists: !!state.rev, linked, rev: state.rev }
   if (!popup && msg.op === 'restoreOnce' && state.rev && msg.rev === state.rev) {
     return { fields, data: state.data, rev: state.rev }

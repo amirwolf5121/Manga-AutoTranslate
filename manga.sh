@@ -16,7 +16,7 @@ has_display() {
 }
 
 check_libgl() {
-    
+
     if [ "$(uname)" = "Darwin" ]; then
         return 0
     fi
@@ -49,7 +49,7 @@ deps() {
     echo "[i] Checking dependencies (first run may take a while)..."
     check_libgl
     python3 -c "import gradio" 2>/dev/null || python3 -m pip install -q gradio
-    
+
     python3 -c "import cv2" 2>/dev/null || python3 -m pip install -q opencv-python-headless pillow numpy
     python3 -c "import cv2" 2>/dev/null || {
         echo "[X] cv2 import failed (missing system lib?). Run: sudo apt install libgl1 libglib2.0-0"

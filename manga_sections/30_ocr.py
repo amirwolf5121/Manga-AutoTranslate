@@ -215,12 +215,6 @@ def _ov2_ctc_wanted() -> bool:
 
 
 def _ov2_ctc_lang_indices(vocab, lang: str):
-    """Build sorted int32 array of allowed CTC token IDs for one or more languages.
-
-    Strict mode: non-Latin languages (`ja`, `zh`, `ko`, `ar`, `fa`, `ru`) do NOT
-    include ASCII letters A-Za-z unless `en`/`latin` is also selected (e.g. `"ja+en"`).
-    Digits 0-9 and punctuation remain allowed so numbers like `9분` / `第4話` work.
-    """
     _raw = str(lang or "en").strip().lower()
     _parts = [p.strip() for p in re.split(r"[,+\s]+", _raw) if p.strip()]
     if not _parts:
@@ -291,8 +285,6 @@ def _ov2_ctc_lang_indices(vocab, lang: str):
 
 
 class _Ov2CtcOcrEngine:
-    """Fast CPU OCR engine: PP-OCRv6_det_small + OpenOCRv2-Rec-CTC via OpenVINO
-    with pre-argmax per-language vocabulary slicing and shape-grouped batching."""
 
     _DET_MEAN = np.asarray((0.485, 0.456, 0.406), dtype=np.float32)
     _DET_STD = np.asarray((0.229, 0.224, 0.225), dtype=np.float32)
@@ -478,7 +470,6 @@ class _Ov2CtcOcrEngine:
         return _OvOcrResult(_b, _t, _s)
 
 
-# Optional CPU recognizer. Use the existing detector, crop order and result API.
 _AR_REV = "36b196a78beb0964a2714b638598170da871249b"
 _AR_FILES = (
     ("openocrv2_rec_ar_int8.onnx", "ar/int8/recognizer.onnx",
@@ -499,7 +490,6 @@ _AR_LOCK = threading.RLock()
 
 
 def _ov2_ar_files(mdir=None, fp16=False):
-    """Use verified release assets, falling back to the same pinned upstream revision."""
     import hashlib
     root = os.getenv("MANGA_OV2_AR_DIR")
     directory = root or mdir or _model_cache_dir("rapidocr_models")
@@ -516,7 +506,6 @@ def _ov2_ar_files(mdir=None, fp16=False):
 
         with _dl_file_lock(os.path.abspath(path)):
             if root:
-                # A user-supplied offline directory must never be modified.
                 if not verify(path):
                     raise ValueError(f"OpenOCRv2 AR checksum mismatch: {asset}")
             elif not os.path.isfile(path) or not verify(path):
@@ -524,7 +513,7 @@ def _ov2_ar_files(mdir=None, fp16=False):
                 candidate = path + ".download"
                 for url in (
                     _RAPIDOCR_MIRROR + asset,
-                    "https://github.com/amirwolf512k/Manga-AutoTranslate/releases/download/models/" + asset,
+                    "https://github.com/amirwolf5122/Manga-AutoTranslate/releases/download/models/" + asset,
                     f"https://huggingface.co/Yesianrohn/OpenOCRv2-CPU/resolve/{_AR_REV}/{name}",
                 ):
                     _raise_if_stop()
@@ -608,7 +597,6 @@ class _Ov2ArOcrEngine(_Ov2CtcOcrEngine):
     variant = "AR-INT8"
 
     def _retry_kanji(self, images, rows):
-        """Vote on marginal Japanese lines with several tighter vertical margins."""
         from collections import Counter
         choices, crops = [], []
         for i, (im, (text, score)) in enumerate(zip(images, rows)):
@@ -637,8 +625,6 @@ class _Ov2ArOcrEngine(_Ov2CtcOcrEngine):
     def _rec_crops(self, crops):
         import hashlib
         texts, scores = [""] * len(crops), [0.] * len(crops)
-        # Some low-confidence rescues return exactly the same line. Cache
-        # only hashes + results, per worker and per engine (thus per language).
         cache = getattr(self._local, "lines", None)
         if cache is None:
             cache = self._local.lines = {}
@@ -653,7 +639,6 @@ class _Ov2ArOcrEngine(_Ov2CtcOcrEngine):
             else:
                 pending.setdefault(key, []).append(i)
         if pending:
-            # OpenVINO shares output buffers and the BLAS limiter is process-wide.
             with _AR_LOCK:
                 images = [crops[idx[0]][:, :, ::-1] for idx in pending.values()]
                 rows = self._ar(images)
@@ -703,7 +688,6 @@ def _ov2_gpu_candidates():
     except Exception:
         _avail = []
     _gpu_cands = []
-    # A failed LaMa session does not decide the OCR model's capabilities.
     if "CUDAExecutionProvider" in _avail:
         _gpu_cands.append(("CUDA", ["CUDAExecutionProvider", "CPUExecutionProvider"], 16, False))
     if "DmlExecutionProvider" in _avail and os.name == "nt":
@@ -860,8 +844,6 @@ def _build_ov2_ar_engine(mdir, lang, det_speed, gpu=None):
     latin = set(_lang_parts) <= {"en", "english", "latin", "fr", "french", "de", "german",
                                  "es", "spanish", "it", "italian", "pt", "portuguese"}
     if latin:
-        # Keep the original aspect ratio for medium Latin text instead of
-        # stretching e.g. a 6:1 crop to 8:1.
         widths[2:7] = [96, 128, 160, 192, 224]
     det_backend = "ort"
     det_input = ""
@@ -909,8 +891,6 @@ def _build_ov2_ar_engine(mdir, lang, det_speed, gpu=None):
             det_session, det_input = det.session, det.input
     rec = Recognizer("ar", encoder, config, load_file(decoder), widths, rec_bs, threads)
     d = rec.decoder
-    # Mixed scripts, brand names and acronyms occur in CJK dialogue.
-    # Keep +en for CJK compaction and preserve EOS (0) with remapped BOS.
     _voc_spec = lang if latin else (str(lang or "multi") + "+en" if not ({"multi", "all", "auto"} & set(_lang_parts)) else "multi")
     if _voc_spec != "multi":
         ids = _ov2_ctc_lang_indices(d.characters[:d.bos], _voc_spec)
@@ -1012,7 +992,6 @@ def _build_ov2_ctc_engine(mdir, lang: str, det_speed=None,
         _probe_img = np.full((96, 384, 3), 255, np.uint8)
         cv2.putText(_probe_img, "OCR PROBE 123", (12, 62),
                     cv2.FONT_HERSHEY_SIMPLEX, 1.4, (0, 0, 0), 3)
-        # 1) GPU paths (CUDA / DirectML) when requested and available
         if prefer_gpu:
             for _lbl, _provs, _bs, _is_dml in candidates:
                 try:
@@ -1026,14 +1005,12 @@ def _build_ov2_ctc_engine(mdir, lang: str, det_speed=None,
                         backend_label=f"ORT-{_lbl}")
                     _pr = _cand(_probe_img)
                     _pt = " ".join(str(x) for x in (_pr.txts or [])).upper()
-                    # Check digits/probe (even in non-English strict modes digits "123" are always allowed!)
                     if "123" in _pt or "PROBE" in _pt or "OCR" in _pt or len(_pr.txts or []) >= 1:
                         _eng = _cand
                         break
                 except Exception:
                     _eng = None
                     continue
-        # 2) CPU OpenVINO (fastest on x86_64 PC CPU)
         if _eng is None:
             try:
                 import openvino as _ov
@@ -1053,7 +1030,6 @@ def _build_ov2_ctc_engine(mdir, lang: str, det_speed=None,
                     backend="openvino", backend_label="OpenVINO")
             except Exception:
                 _eng = None
-        # 3) CPU ONNXRuntime fallback (Linux containers / HF Space without OpenVINO)
         if _eng is None:
             _so = ort.SessionOptions()
             _so.log_severity_level = 3
@@ -1288,9 +1264,6 @@ def _ov2_crop_quad(image_bgr: np.ndarray, quad: np.ndarray) -> np.ndarray:
 
 
 class _Ov2AndroidRec:
-    """No-root Android OpenOCRv2-CTC engine using the APK's ORT Java shim
-    (CPU only, threads=4, no XNNPACK) with exact PC-parity line detection
-    (pad=0, use_dilation=False) and pre-argmax language vocab slicing."""
 
     _DET_MEAN = np.asarray((0.485, 0.456, 0.406), dtype=np.float32)
     _DET_STD = np.asarray((0.229, 0.224, 0.225), dtype=np.float32)
@@ -1371,8 +1344,6 @@ class _Ov2AndroidRec:
 
 
 def _patch_android_ort_fast_copy():
-    """Patch older APK onnxruntime shims at runtime so OnnxTensor -> numpy uses
-    1 bulk Java FloatBuffer.get(float[]) call instead of iterating floats in Python."""
     try:
         if not _on_android() or getattr(ort, "_manga_fast_copy_patched", False):
             return
@@ -1449,7 +1420,6 @@ def _build_ov2_android_rec(lang: str, threads: int = 4):
         _so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         _so.intra_op_num_threads = max(1, min(4, int(threads or 4)))
         _so.inter_op_num_threads = 1
-        # Keep pure CPU EP on Android — XNNPACK segfaults on ORT 1.28.0 ARM64 rec models.
         _sess = ort.InferenceSession(
             _rec_p, sess_options=_so, providers=["CPUExecutionProvider"])
         _in_name = _sess.get_inputs()[0].name
@@ -1497,7 +1467,6 @@ def _mlkit_script(lang):
 
 
 def _mlkit_sheets(image, rects):
-    """Pack detector crops without rescaling. Map sheet coordinates back to page pixels."""
     h, w = image.shape[:2]
     pad, side = 14, 1024
     x = y = pad
@@ -1540,8 +1509,6 @@ def _mlkit_read(bridge, image, rects, script):
             for i, x, y, w, h, l, t in tiles:
                 if x0 >= x+w or x1 <= x or y0 >= y+h or y1 <= y:
                     continue
-                # A line spanning adjacent tiles, a rotated caption or uncertain
-                # characters require a fresh pass on the unmodified source crop.
                 if (x0 < x-2 or y0 < y-2 or x1 > x+w+2 or y1 > y+h+2 or
                         not .76 <= confidence <= 1 or not text.strip() or "�" in text
                         or min(x1-x0, y1-y0) < 7 or y1-y0 > 1.4*(x1-x0)
@@ -1590,7 +1557,7 @@ class PaddleAndroidOCR:
             try:
                 self.mlkit = jclass("com.amirwolf.mangatranslator.MlKitOcrBridge")
             except Exception:
-                pass  # Older APKs can still load updated Python sources.
+                pass
         self.debug = True
         self._multi_pref = None
         self._multi_ko_logged = False
@@ -1624,7 +1591,6 @@ class PaddleAndroidOCR:
                 _intra = _env_th
         except Exception:
             pass
-        # Try OpenOCRv2-CTC first so we never download/load PP-OCRv6_medium_rec unless fallback is needed.
         try:
             self._ov2_rec = _build_ov2_android_rec(lang, threads=max(1, min(4, int(_intra or 4))))
         except Exception:
@@ -1690,7 +1656,6 @@ class PaddleAndroidOCR:
     _MULTI_CONF_FLOOR = 0.72
 
     def _pack(self, image):
-        # Bound Java heap use on long pages. Keep PNG for legacy builds.
         img = np.ascontiguousarray(image)
         if (self._raw_bgr and img.ndim == 3 and img.shape[2] == 3
                 and img.dtype == np.uint8 and img.nbytes <= 4 * 1024 * 1024):
@@ -2603,7 +2568,6 @@ def _ocr_stats_note(t0: float) -> None:
         pass
 
 def _ocr_reuse_cpu_memory():
-    """Allow ONNX to reuse temporary CPU buffers when the machine has headroom."""
     if (_on_android() or np.dtype(np.intp).itemsize < 8
             or os.environ.get("MANGA_LOW_MEM") == "1"):
         return False
@@ -2721,7 +2685,6 @@ class RapidOCRBackend:
                     self._ov2_ctc_active = True
                     self._gpu_locked = ("CUDA" in _ov2_early.backend_name or "DirectML" in _ov2_early.backend_name)
                     self._dml_locked = ("DirectML" in _ov2_early.backend_name)
-                    # Scheduler uses the CPU prefix to avoid spawning extra GPU workers.
                     self._ocr_ep_active = (_ov2_early.backend_name if self._gpu_locked
                                            else "CPUExecutionProvider")
                     self.ocr_threads = max(1, min(6, os.cpu_count() or 4))
@@ -3069,8 +3032,6 @@ class RapidOCRBackend:
 
     @staticmethod
     def _deaccent(txt: str) -> str:
-        """Strip combining accents ONLY from Latin base characters so Japanese
-        dakuten/handakuten (が/だ/ば/ぱ/じ/ペ) and Arabic/Persian marks stay intact."""
         try:
             import unicodedata as _ud
             out = []
