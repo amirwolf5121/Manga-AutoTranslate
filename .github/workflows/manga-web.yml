@@ -1,0 +1,116 @@
+name: Manga Web (موقت)
+
+# Supports Cloud reader navigation and embedded browser commands.
+run-name: Manga Web ${{ inputs.cloud_session }}
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      cloud_session:
+        description: "Cloud session ID"
+        required: false
+        type: string
+      cloud_pub:
+        description: "Ephemeral public key"
+        required: false
+        type: string
+      web_minutes:
+        description: "مدت باز بودن وب (دقیقه) — بعدش حتماً خاموش می‌شود"
+        required: false
+        default: "60"
+        type: string
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get install -y libgl1 libglib2.0-0 libsm6 libxext6 libxrender-dev
+
+      - name: Download fonts
+        run: |
+          set -e
+          mkdir -p fonts
+          curl -fL "https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Bold.ttf" -o fonts/Vazirmatn-Bold.ttf
+          curl -fL "https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Regular.ttf" -o fonts/Vazirmatn-Regular.ttf
+          curl -fL "https://raw.githubusercontent.com/rastikerdar/shabnam-font/master/dist/Shabnam-Bold.ttf" -o fonts/Lalezar-Regular.ttf
+          curl -fL "https://raw.githubusercontent.com/rastikerdar/gandom-font/master/dist/Gandom.ttf" -o fonts/Gandom.ttf
+          curl -fL "https://raw.githubusercontent.com/rastikerdar/nahid-font/master/dist/Nahid.ttf" -o fonts/Nahid.ttf
+          curl -fL "https://raw.githubusercontent.com/rastikerdar/sahel-font/master/dist/Sahel.ttf" -o fonts/Sahel.ttf
+          curl -fL "https://raw.githubusercontent.com/rastikerdar/samim-font/master/dist/Samim-Bold.ttf" -o fonts/Samim-Bold.ttf
+          curl -fL "https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf" -o fonts/Amiri-Regular.ttf
+          curl -fL "https://raw.githubusercontent.com/rastikerdar/shabnam-font/master/dist/Shabnam-Bold.ttf" -o fonts/Shabnam-Bold.ttf
+          ls -la fonts/
+
+      - name: Start temporary web preview
+        env:
+          MANGA_APP_PORT: "7860"
+          MANGA_SHARE: "1"
+          MANGA_BORE: "off"
+          MINUTES: ${{ inputs.web_minutes }}
+          SESSION: ${{ inputs.cloud_session }}
+          PUBLIC_KEY: ${{ inputs.cloud_pub }}
+        run: |
+          set -eu
+          umask 077
+          if [[ -n "$SESSION" ]]; then
+            [[ "$SESSION" =~ ^[0-9a-f]{32}$ ]]
+            printf '%s' "$PUBLIC_KEY" | base64 -d > "$RUNNER_TEMP/key.der"
+            export MANGA_CLOUD_PROOF=$(openssl rand -hex 16)
+            MINUTES=120
+          else
+            [[ "$MINUTES" =~ ^[1-9][0-9]{0,2}$ ]] && (( MINUTES >= 5 && MINUTES <= 300 )) || MINUTES=60
+          fi
+          LOG="$RUNNER_TEMP/web_run.log"
+          python -u manga_app.py --web > "$LOG" 2>&1 < /dev/null &
+          pid=$!
+          echo "$pid" > "$RUNNER_TEMP/web.pid"
+          for i in {1..300}; do
+            kill -0 "$pid" || { echo "::error::Web process exited during startup"; exit 1; }
+            url=$(grep -oE 'https://[a-zA-Z0-9-]+\.gradio\.live' "$LOG" | tail -1 || true)
+            if [[ -n "$url" ]]; then break; fi
+            sleep 2
+          done
+          [[ -n "$url" ]] || { echo "::error::No share URL"; exit 1; }
+          expires=$(( $(date +%s) + MINUTES * 60 ))
+          echo "$expires" > "$RUNNER_TEMP/web.expires"
+          if [[ -n "$SESSION" ]]; then
+            printf '{"url":"%s","expires":%s,"proof":"%s"}' "$url" "$expires" "$MANGA_CLOUD_PROOF" |
+              openssl pkeyutl -encrypt -pubin -inkey "$RUNNER_TEMP/key.der" -keyform DER                 -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -out "$RUNNER_TEMP/endpoint.bin"
+          else
+            echo "Web preview: $url"
+          fi
+      - name: Return encrypted endpoint to Cloud
+        if: inputs.cloud_session != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: manga-${{ inputs.cloud_session }}
+          path: ${{ runner.temp }}/endpoint.bin
+          if-no-files-found: error
+          retention-days: 1
+      - name: Wait for preview expiry
+        run: |
+          pid=$(cat "$RUNNER_TEMP/web.pid")
+          expires=$(cat "$RUNNER_TEMP/web.expires")
+          while (( $(date +%s) < expires )); do
+            kill -0 "$pid" || exit 1
+            sleep 5
+          done
+      - name: Stop preview
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/web.pid" ]; then kill "$(cat "$RUNNER_TEMP/web.pid")" || true; fi
+          rm -f "$RUNNER_TEMP/web_run.log" "$RUNNER_TEMP/endpoint.bin"
