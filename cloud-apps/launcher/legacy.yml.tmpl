@@ -1,0 +1,152 @@
+name: Manga Web
+run-name: Manga Web ${{ inputs.cloud_session }}
+on:
+  workflow_dispatch:
+    inputs:
+      cloud_session:
+        required: true
+        type: string
+      cloud_pub:
+        required: true
+        type: string
+      web_minutes:
+        type: string
+        default: "120"
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 145
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Prepare web preview
+        env:
+          MANGA_APP_PORT: "7860"
+          MANGA_SHARE: "1"
+          MANGA_BORE: "off"
+          PUBLIC_KEY: ${{ inputs.cloud_pub }}
+          SESSION: ${{ inputs.cloud_session }}
+        run: |
+          set -eu
+          [[ "$SESSION" =~ ^[0-9a-f]{32}$ ]]
+          umask 077
+          python -m pip install -q gradio==5.50.0
+          export MANGA_CLOUD_PROOF=$(openssl rand -hex 16)
+          python - <<'PY'
+          from pathlib import Path
+          path = Path("manga_app.py")
+          source = path.read_text()
+          source = source.replace('parent.__mangaCloseReader()','window.__mangaCloseReader()')
+          source = source.replace('parent.__mangaOvFsGesture','window.__mangaOvFsGesture')
+          source = source.replace('if (pw || wv2 || andr) {','if ((pw || wv2 || andr) && !window.__mtCloudShell) {')
+          source = source.replace('const openBrowser = () => {','const openBrowser = (initial) => {')
+          source = source.replace('const start = fieldTarget();','const start = typeof initial==="string" && /^https?:/.test(initial) ? initial : fieldTarget();\n            if(window.__mtAndroidShell){\n              window.parent.postMessage({type:"mtOpenSite",url:start},"*");\n              return;\n            }\n            window.__mtCloseSources?.();')
+          source = source.replace('clsBtn.addEventListener("click", close);','window.__mtCloseBrowser = close;\n            clsBtn.addEventListener("click", close);')
+          source = source.replace('fab.addEventListener("click", openBrowser);','window.__mtOpenBrowser = openBrowser;\n          fab.addEventListener("click", () => openBrowser());')
+          source = source.replace('window.__mtCloudShell = ev.data.shell || true;','window.__mtCloudShell = ev.data.shell || true;\n                window.__mtAndroidShell = !!ev.data.android;')
+          source = source.replace('if(window.MtAndroid&&window.MtAndroid.openSite)','if(window.__mtCloudShell && window.__mtOpenBrowser)return window.__mtOpenBrowser(url);\n    if(window.MtAndroid&&window.MtAndroid.openSite)')
+          bar = "      const bar = d.querySelector('.bar') || d.body;"
+          source = source.replace(bar,bar+'\n      if (bar && bar!==d.body) {\n        const compact=d.createElement(\'style\');\n        compact.textContent=`\n          @media(max-width:600px){\n            .bar{flex-wrap:nowrap;gap:4px;padding:5px;justify-content:space-evenly}\n            .bar .t,.bar .dot{display:none}\n            .bar .zbtn{min-width:32px;min-height:36px;font-size:13px;padding:4px 6px}\n            .bar #mtoggle,.bar #zf{flex:0 1 auto;max-width:22%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}\n            .bar .zv{min-width:32px;font-size:12px}\n            .bar .n{font-size:12px;white-space:nowrap;padding:3px 6px}\n          }\n          @media(max-width:380px){\n            .bar{gap:3px;padding-left:3px}\n            .bar .zv{display:none}\n            .bar .n{font-size:11px;padding:3px 4px}\n            .bar .zbtn{padding:4px;font-size:12px}\n          }\n          @media(max-width:320px){.bar .zbtn{min-width:29px}}\n        `;\n        d.head.appendChild(compact);\n        if(window.__mtCloudShell && !window.__mtDirect){\n          bar.style.paddingRight="52px";\n          bar.style.minHeight="52px";\n        }\n      }')
+          anchor = "    with gr.Blocks(title=APP_NAME, **blocks_kw) as demo:\n"
+          if source.count(anchor) != 1:
+              raise RuntimeError("Unsupported web application version")
+          bridge = '''        demo.load(None, None, None, js=r"""()=>{
+            if(parent===window || window.cloudStarted)return;
+            window.cloudStarted=true;
+            let initialized=false, last="";
+            addEventListener("message",e=>{
+              if(e.source!==parent || !/^http:\\/\\/127[.]0[.]0[.]1:\\d+$/.test(e.origin) || e.data?.proof!=="PROOF")return;
+              if(e.data?.proof!=='PROOF')return;
+              if(e.data.type==='mtBack'){
+                if(document.getElementById('mangaReaderOverlay'))window.__mangaCloseReader?.();
+                else if(document.getElementById('mtWbrOv'))window.__mtCloseBrowser?.();
+                else window.__mtCloseSources?.();
+                return;
+              }
+              if(e.data.type==='mtBrowser'){
+                if(!document.getElementById('mangaReaderOverlay'))window.__mtOpenBrowser?.();
+                return;
+              }
+              if(e.data.type==="mtChapterLinks")return window.__mtFillLinks?.(String(e.data.links));
+              if(e.data.type!=="mtRestore" || initialized)return;
+              initialized=true;
+              const {keys,data}=e.data, origin=e.origin;
+              let wasReading=false;
+              const reportReader=()=>{
+                const open=!!document.getElementById('mangaReaderOverlay');
+                if(open===wasReading)return;
+                wasReading=open;
+                parent.postMessage({type:'mtReading',open,proof:'PROOF'},origin);
+              };
+              new MutationObserver(reportReader).observe(document.body,{childList:true});
+              reportReader();
+              try{
+                if(!sessionStorage.getItem("cloudLoaded") && Object.keys(data).length){
+                  for(const k of keys)if(typeof data[k]==="string")localStorage.setItem(k,data[k]);
+                  sessionStorage.setItem("cloudLoaded","1");
+                  location.reload();return;
+                }
+                function save(){
+                  const out={};
+                  for(const k of keys){
+                    const val=localStorage.getItem(k);
+                    if(val!==null)out[k]=val;
+                  }
+                  const raw=JSON.stringify(out);
+                  if(raw!==last){parent.postMessage({type:"mtSave",data:out},origin);last=raw}
+                }
+                setInterval(save,2500);
+                addEventListener("pagehide",save);
+                document.addEventListener("visibilitychange",save);
+              }catch{parent.postMessage({type:"mtStorageError"},origin)}
+            });
+            parent.postMessage({type:"mtReady"},"*");
+          }""".replace("PROOF",os.environ["MANGA_CLOUD_PROOF"]))
+          '''
+          if "window.mtCloudReady=true;" in source:
+              source = source.replace('                const keys=e.data.keys, origin=e.origin;\n',"                const keys=e.data.keys, origin=e.origin;\n                let wasReading=false;\n                const reportReader=()=>{\n                  const open=!!document.getElementById('mangaReaderOverlay');\n                  if(open===wasReading)return;\n                  wasReading=open;\n                  parent.postMessage({type:'mtReading',open,proof:'PROOF'},origin);\n                };\n                new MutationObserver(reportReader).observe(document.body,{childList:true});\n                reportReader();\n")
+              hook = "                if(e.data?.type==='mtChapterLinks'"
+              source = source.replace(hook, "                if(e.data?.proof!=='PROOF')return;\n                if(e.data.type==='mtBack'){\n                  if(document.getElementById('mangaReaderOverlay'))window.__mangaCloseReader?.();\n                  else if(document.getElementById('mtWbrOv'))window.__mtCloseBrowser?.();\n                  else window.__mtCloseSources?.();\n                  return;\n                }\n                if(e.data.type==='mtBrowser'){\n                  if(!document.getElementById('mangaReaderOverlay'))window.__mtOpenBrowser?.();\n                  return;\n                }\n" + hook)
+          else:
+              source = source.replace(anchor,anchor+bridge)
+          path.write_text(source)
+          PY
+          log="$RUNNER_TEMP/preview.log"
+          python -u manga_app.py --web > "$log" 2>&1 < /dev/null &
+          pid=$!
+          echo "$pid" > "$RUNNER_TEMP/preview.pid"
+          for i in {1..300}; do
+            kill -0 "$pid" || exit 1
+            url=$(grep -oE 'https://[a-zA-Z0-9-]+\.gradio\.live' "$log" | tail -1 || true)
+            if [[ -n "$url" ]]; then break; fi
+            sleep 2
+          done
+          [[ -n "$url" ]]
+          expires=$(( $(date +%s) + 7200 ))
+          echo "$expires" > "$RUNNER_TEMP/expires"
+          printf '%s' "$PUBLIC_KEY" | base64 -d > "$RUNNER_TEMP/key.der"
+          printf '{"url":"%s","expires":%s,"proof":"%s"}' "$url" "$expires" "$MANGA_CLOUD_PROOF" |
+            openssl pkeyutl -encrypt -pubin -inkey "$RUNNER_TEMP/key.der" -keyform DER -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -out "$RUNNER_TEMP/endpoint.bin"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manga-${{ inputs.cloud_session }}
+          path: ${{ runner.temp }}/endpoint.bin
+          if-no-files-found: error
+          retention-days: 1
+      - name: Wait for preview expiry
+        run: |
+          while (( $(date +%s) < $(cat "$RUNNER_TEMP/expires") )); do
+            kill -0 "$(cat "$RUNNER_TEMP/preview.pid")" || exit 1
+            sleep 5
+          done
+      - name: Stop preview
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/preview.pid" ]; then kill "$(cat "$RUNNER_TEMP/preview.pid")" || true; fi
+          rm -f "$RUNNER_TEMP/preview.log" "$RUNNER_TEMP/endpoint.bin"
